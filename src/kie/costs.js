@@ -7,7 +7,7 @@ const API_PER_CREDIT = 2; // one customer credit may cover at most this many kie
 // (Veo checked on kie.ai/pricing and with a real video on 2026-12-21: 720p 4 s charged exactly 30)
 const RATES = {
   studio: { "720p": 6 },                      // per second
-  pro: { "720p": 20, "1080p": 40 },      // per second, uploaded reference videos included
+  pro: { "720p": 20 },                    // per second, uploaded reference videos included
   picture: { "1K": 3.6, "2K": 6.3 },         // per image
   veo: { "720p": 30, "1080p": 35 },          // per VIDEO, same for 4, 6 or 8 s
 };

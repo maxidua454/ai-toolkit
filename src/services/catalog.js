@@ -30,7 +30,7 @@ const SITE_RULES = { name: [MAXLEN], tagline: [MAXLEN], headline: [MAXLEN], head
 
 const DEFAULT_CATALOG = {
   studio: { name: "Studio Video", about: "Best value, with sound", maxSeconds: 30, defaultSeconds: 10, off: [], labels: {} },
-  pro: { name: "HappyWan", about: "Up to real 1080p, with sound", maxSeconds: 45, defaultSeconds: 10, off: [], labels: {} },
+  pro: { name: "HappyWan", about: "With sound", maxSeconds: 45, defaultSeconds: 10, off: [], labels: {} },
   picture: { name: "Seedream 5.5", about: "Images and image editing", off: [], labels: {} },
   veo: { name: "Veo 3.1", about: "4, 6 or 8 seconds, with sound · one price per video", maxSeconds: 8, defaultSeconds: 8, off: [], labels: {} },
 };

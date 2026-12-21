@@ -29,7 +29,7 @@
     },
     pro: {
       id: "pro", name: "Pro video", kind: "video", about: "",
-      qualities: [{ id: "720p", rate: 10 }, { id: "1080p", rate: 20 }],
+      qualities: [{ id: "720p", rate: 10 }],
       defaultQuality: "720p",
       promptMin: 1, promptMax: 20000,
       ratios: ratios("16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"), defaultRatio: "16:9",
