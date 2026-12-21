@@ -35,12 +35,12 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await click("#dialogForm [type=submit]"); await until(async () => /12,000/.test(await txt("#drawerBody"))); ok("week started from the admin page", true);
 
   // customer
-  const login = async (e) => { await send("Page.navigate", { url: B + "/" }); await until(() => ev(`!document.getElementById('auth').hidden`)); await ev(`document.getElementById('authEmail').value='${e}';document.getElementById('authPass').value='secret1';document.querySelector('.auth-btn').click()`); };
+  const login = async (e) => { await send("Page.navigate", { url: B + "/app" }); await until(() => ev(`!document.getElementById('auth').hidden`)); await ev(`document.getElementById('authEmail').value='${e}';document.getElementById('authPass').value='secret1';document.querySelector('.auth-btn').click()`); };
   await login("c@t.co"); await until(async () => (await txt("#balanceValue")) === "12,000 credits"); ok("customer sees 12,000 credits", true);
   ok("price shown before generating: 10s = 30", (await txt("#estimate")) === "Costs 30 credits", await txt("#estimate"));
   ok("no Auto length", !/Auto length/.test(await ev("document.body.innerHTML")));
   await click("#modelBtn"); const pop = await txt("#modelPop"); ok("4 models with prices, no provider names, no Grok, no 3K", /Studio Video/.test(pop) && /HappyWan/.test(pop) && /Seedream 5\.5/.test(pop) && /20 \/ sec/.test(pop) && /Veo 3\.1[\s\S]*16 \/ video[\s\S]*18 \/ video/.test(pop) && !/muse|kie|grok|3K/i.test(pop), pop); await shot("cr-models.png");
-  ok("no Muse or kie.ai in the files customers load", !/muse|kie\.ai|redpanda|happywan|seedream/i.test(((await Promise.all(["/", ...fs.readdirSync(D + "public", { recursive: true }).map((x) => "/" + x.replace(/\\/g, "/")).filter((x) => /\.(js|css|html)$/.test(x) && !x.startsWith("/admin/"))].map(async (p) => (await fetch(B + p)).text()))).join("").replace(/window\.STUDIO_START = .*/g, ""))));
+  ok("no Muse or kie.ai in the files customers load", !/muse|kie\.ai|redpanda|happywan|seedream/i.test(((await Promise.all(["/", ...fs.readdirSync(D + "public", { recursive: true }).map((x) => "/" + x.replace(/\\/g, "/")).filter((x) => /\.(js|css|html)$/.test(x) && !x.startsWith("/admin/"))].map(async (p) => (await fetch(B + p)).text()))).join("").replace(/window\.(STUDIO|HOME)_START = .*/g, ""))));
   await click(`[data-model="pro"][data-q="1080p"]`); ok("HappyWan 1080p 10s = 200", (await txt("#estimate")) === "Costs 200 credits", await txt("#estimate"));
   ok("length goes up to 45s", await ev(`document.getElementById('durRange').max === '45'`));
   const gen = async (p) => { const c = await ev(`document.querySelectorAll('.card').length`); await type("#prompt", p); await click("#generateBtn"); await until(() => ev(`document.querySelectorAll('.card').length > ${c}`)); };
@@ -72,7 +72,30 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await ev(`location.hash='#/models'`); await until(() => ev(`!!document.querySelector('[data-model-on="pro"]')`)); await ev(`document.querySelector('[data-model-on="pro"]').checked = false; document.querySelector('[data-rate="studio|720p"]').value = 4; document.getElementById('saveModels').click()`); await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.modelsOff.includes("pro")); ok("admin switches a model off and changes a price", (await req("a", "GET", "/api/admin/snapshot")).d.settings.rates.studio["720p"] === 4);
   await ev("document.querySelector('[data-rate=\"pro|720p\"]').value = 1; document.getElementById('saveModels').click()"); await until(async () => /Changes published/.test(await txt("#toasts"))); ok("admin can set a price below cost — it's their business decision, not blocked", (await req("a", "GET", "/api/admin/snapshot")).d.settings.rates.pro["720p"] === 1);
   await ev("document.querySelector('[data-rate=\"pro|720p\"]').value = 20; document.getElementById('saveModels').click()"); await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.rates.pro["720p"] === 20);
-  await send("Page.navigate", { url: B + "/" }); await until(async () => /Costs|No credits/.test(await txt("#estimate"))); await click("#modelBtn"); const mp = await txt("#modelPop"); ok("customer page shows the new price, HappyWan gone", /4 \/ sec/.test(mp) && !/HappyWan/.test(mp), mp);
+  await send("Page.navigate", { url: B + "/app" }); await until(async () => /Costs|No credits/.test(await txt("#estimate"))); await click("#modelBtn"); const mp = await txt("#modelPop"); ok("customer page shows the new price, HappyWan gone", /4 \/ sec/.test(mp) && !/HappyWan/.test(mp), mp);
+  // ── home page for visitors (this browser is signed in as a customer, so "/" would open the studio)
+  await size(1440, 900); await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#fGrid .card').length > 0"));
+  await sleep(1200);
+  const homeText = await txt("body");
+  ok("home page: title, 3 numbers, samples, steps, features, packs and questions all shown", /Create stunning AI videos/.test(homeText) && await ev("document.querySelectorAll('#hStats .stat').length === 3 && document.querySelectorAll('#sGrid .tile').length === 6 && document.querySelectorAll('#stGrid .step').length === 3 && document.querySelectorAll('#fGrid .card').length === 6 && document.querySelectorAll('#pGrid .plan').length === 3 && document.querySelectorAll('#qList details').length === 5"), homeText.slice(0, 300));
+  ok("home page: no model names, no model count, no model section — not even hidden in the page source", !/studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b/i.test(await ev("document.documentElement.outerHTML")), (await ev("document.documentElement.outerHTML")).match(/.{40}(studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b).{40}/i)?.[0]);
+  ok("home page: no provider names or costs", !/kie|muse|redpanda|creditsConsumed|unitCosts|minRates/i.test(await ev("document.documentElement.outerHTML")));
+  ok("home page: sections fade in as you scroll", await ev("document.querySelector('.hero h1').classList.contains('in')"));
+  ok("home page buttons go to the sign-in page", await ev("[...document.querySelectorAll('[data-cta]')].every((a) => a.getAttribute('href') === '/app')"));
+  await shot("home-desktop.png");
+  await send("Page.navigate", { url: B + "/" }); await until(() => ev("location.pathname === '/app'")); ok('signed-in customer opening "/" goes straight to the studio', true);
+  // the owner changes it from admin → Home page
+  await send("Page.navigate", { url: B + "/admin/#/home" }); await until(() => ev("!!document.getElementById('saveHome')"));
+  await type("#hm_title", "Make magic"); await type("#hm_ctaLink", "javascript:alert(1)"); await type("#hm_plans_3_name", "Agency"); await type("#hm_plans_3_price", "$199");
+  await click("#saveHome"); await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.home.title === "Make magic");
+  { const h = (await req("a", "GET", "/api/admin/snapshot")).d.settings.home; ok("admin → Home page saves; a javascript: link is made safe; a 4th pack is added", h.plans.length === 4 && h.plans[3].name === "Agency" && !/^javascript:/i.test(h.ctaLink), { ctaLink: h.ctaLink, plans: h.plans.length }); }
+  await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#pGrid .plan').length === 4"));
+  ok("the home page shows the change at once", /Make magic/.test(await txt("h1")) && /Agency/.test(await txt("#pGrid")));
+  await size(390, 844, true); await send("Page.reload"); await until(() => ev("document.querySelectorAll('#fGrid .card').length > 0")); await sleep(800);
+  ok("home page on a phone: nothing sticks out sideways", await ev("document.documentElement.scrollWidth <= innerWidth"), await ev("[document.documentElement.scrollWidth, innerWidth]"));
+  await shot("home-phone.png"); await size(1440, 900);
+  await send("Page.navigate", { url: B + "/admin/#/home" }); await until(() => ev("!!document.getElementById('homeOriginal')")); await click("#homeOriginal"); await click("#saveHome");
+  await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.home.title === "Create stunning AI videos"); ok("Reset to defaults puts the starting texts back", true);
   ok("no page errors", !errs.length, errs);
   console.log(bad ? bad + " FAILED" : "all browser tests passed"); stop(bad ? 1 : 0);
 })().catch((e) => { console.error("TEST ERROR", e.message, "\n", log.slice(-1000)); stop(1); });

@@ -5,6 +5,7 @@ import { updateVideoTable, exportCsv } from "./pages/videos.js";
 import { filteredUsers, usersTable } from "./pages/users.js";
 import { closeDrawer, showVideo, showUser } from "./ui/drawer.js";
 import { siteForm, readSite, updatePreview } from "./pages/site.js";
+import { homeForm, readHome } from "./pages/home.js";
 import { modelsForm, readModels, updateMargin } from "./pages/models.js";
 import { closeDialog, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog } from "./ui/dialogs.js";
 import { rerender } from "./router.js";
@@ -84,6 +85,8 @@ document.addEventListener("click", async (e) => {
   if (id === "siteOriginal") { $("#page").innerHTML = siteForm(state.data.defaults.site); dirty(); toast("Defaults loaded. Save to apply"); }
   if (id === "modelsOriginal") { $("#page").innerHTML = modelsForm(state.data.defaults.catalog); dirty(); toast("Defaults loaded. Save to apply"); }
   if (id === "saveSite") save({ site: readSite() }, "Changes published");
+  if (id === "homeOriginal") { $("#page").innerHTML = homeForm(state.data.defaults.home); dirty(); toast("Defaults loaded. Save to apply"); }
+  if (id === "saveHome") save({ home: readHome() }, "Home page published");
   if (id === "saveModels") save(readModels(), "Changes published");
   if (id === "refreshBal" || id === "refreshBal2") { state.data = await state.api.refreshBalance(); toast("Balance refreshed from kie.ai", "ok"); rerender(); }
   if (id === "exportCsv") exportCsv();

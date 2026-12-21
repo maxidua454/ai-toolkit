@@ -18,7 +18,7 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   const add = async (n) => { const r = await req("a", "POST", "/api/admin/users", { name: n, email: n.toLowerCase() + "@t.co", password: "secret1", credits: 1000, days: 7, usd: 0 }); await req(n, "POST", "/api/login", { email: n.toLowerCase() + "@t.co", password: "secret1" }); return r.d.users.find((u) => u.name === n).id; };
   const ann = await add("Ann"), me = async (w = "Ann") => (await req(w, "GET", "/api/me")).d;
   const gen = (b, w = "Ann") => req(w, "POST", "/api/videos", { prompt: "test [ok]", ...b });
-  const home = async () => (await fetch(B + "/")).text();
+  const home = async () => (await fetch(B + "/app")).text();
 
   // ── website texts
   ok("changing anything needs the admin", (await req("x", "PUT", "/api/admin/settings", { site: { name: "X" } })).s === 401 && (await req("Ann", "POST", "/api/admin/kie-key", { key: "a".repeat(32) })).s === 401);
@@ -116,7 +116,7 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   ok("all 9 admin pages open cleanly", true);
   await size(390, 844, true); for (const p of ["site", "models", "settings"]) { await ev(`location.hash='#/${p}'`); await sleep(150); ok(`phone: ${p} fits`, await ev(`document.documentElement.scrollWidth <= innerWidth`), await ev(`document.documentElement.scrollWidth`)); } await shot("ct-phone.png"); await size(1440, 900);
 
-  await send("Page.navigate", { url: B + "/" }); await until(() => ev(`!document.getElementById('auth').hidden`)); await shot("ct-signin.png");
+  await send("Page.navigate", { url: B + "/app" }); await until(() => ev(`!document.getElementById('auth').hidden`)); await shot("ct-signin.png");
   ok("sign-in page: contact can be clicked", await ev(`document.querySelector('.auth-help a')?.href === 'mailto:help@dream.example'`));
   await type("#authEmail", "ann@t.co"); await type("#authPass", "secret1"); await click(".auth-btn"); await until(async () => (await txt("#balanceValue")) === "1,000 credits");
   ok("customer sees name, message, title and idea", (await txt(".topbar .brand-name")) === "Dream Maker" && /New Year/.test(await txt("#notice")) && /Make magic with/.test(await txt("#emptyState")) && /A cat surfing/.test(await txt("#ideas")) && (await ev("document.title")).startsWith("Dream Maker"));

@@ -10,6 +10,7 @@ import { renderUsers } from "./pages/users.js";
 import { renderCredits } from "./pages/credits.js";
 import { renderActivity } from "./pages/activity.js";
 import { renderSite } from "./pages/site.js";
+import { renderHome } from "./pages/home.js";
 import { renderModels } from "./pages/models.js";
 import { renderSettings } from "./pages/settings.js";
 import { closeDrawer, drawerFor, showVideo, showUser } from "./ui/drawer.js";
@@ -23,6 +24,7 @@ const PAGES = {
   activity: { title: "Activity log", sub: () => "Every admin change, newest first", render: renderActivity },
   settings: { title: "Settings", sub: () => "Generation, package, alerts and security", render: renderSettings },
   site: { title: "Website", sub: () => "Branding, content and interface labels", render: renderSite },
+  home: { title: "Home page", sub: () => "Everything visitors see before they sign in", render: renderHome },
   models: { title: "Models & pricing", sub: () => "Display names, quality labels, pricing and margins", render: renderModels },
 };
 

@@ -5,6 +5,7 @@ const { wrap, httpErr } = require("../../lib/http");
 const { audit } = require("../../services/audit");
 const { settings, saveSettings } = require("../../services/settings");
 const { cleanSite, cleanCatalog } = require("../../services/catalog");
+const { cleanHome } = require("../../../public/shared/home");
 const { snapshot } = require("../../services/overview");
 const { MODELS, getRates } = require("../../../public/shared/models");
 
@@ -22,6 +23,7 @@ router.put("/settings", wrap(async (req, res) => {
     rates,
     site: cleanSite(b.site, cur.site),
     catalog: cleanCatalog(b.catalog, cur.catalog),
+    home: cleanHome(b.home, cur.home),
     defaultModel: Object.hasOwn(MODELS, String(b.defaultModel)) ? b.defaultModel : cur.defaultModel,
     packageCredits: Math.max(1, parseInt(b.packageCredits ?? cur.packageCredits, 10) || cur.packageCredits),
     packageDays: Math.min(365, Math.max(1, parseInt(b.packageDays ?? cur.packageDays, 10) || cur.packageDays)),
@@ -33,11 +35,12 @@ router.put("/settings", wrap(async (req, res) => {
     autoRetries: Math.min(5, Math.max(0, Number.isInteger(Number(b.autoRetries ?? cur.autoRetries)) ? Number(b.autoRetries ?? cur.autoRetries) : cur.autoRetries)),
     keepMinutes: Math.min(14 * 24 * 60, Math.max(5, parseInt(b.keepMinutes ?? cur.keepMinutes, 10) || cur.keepMinutes)),
   };
-  const changes = Object.keys(next).filter((k) => !["rates", "site", "catalog"].includes(k) && String(cur[k]) !== String(next[k])).map((k) => `${k}: ${cur[k]} → ${next[k]}`);
+  const changes = Object.keys(next).filter((k) => !["rates", "site", "catalog", "home"].includes(k) && String(cur[k]) !== String(next[k])).map((k) => `${k}: ${cur[k]} → ${next[k]}`);
   for (const m of Object.keys(was)) for (const k of Object.keys(was[m])) if (was[m][k] !== rates[m][k]) changes.push(`${MODELS[m].name} ${k === "image" ? "uploaded image" : k} price: ${was[m][k]} → ${rates[m][k]}`);
   const show = (x) => (Array.isArray(x) ? x.join(", ") : x && typeof x === "object" ? Object.entries(x).map(([q, l]) => `${q} = ${l}`).join(", ") : String(x ?? "")).slice(0, 80) || "(empty)";
   for (const k of Object.keys(next.site)) if (String(cur.site[k]) !== String(next.site[k])) changes.push(k === "ideas" ? "Example ideas changed" : `Website ${k}: ${show(cur.site[k])} → ${show(next.site[k])}`);
   for (const m of Object.keys(next.catalog)) for (const k of Object.keys(next.catalog[m])) if (show(cur.catalog[m][k]) !== show(next.catalog[m][k])) changes.push(`${cur.catalog[m].name} ${k === "off" ? "qualities off" : k}: ${show(cur.catalog[m][k])} → ${show(next.catalog[m][k])}`);
+  if (JSON.stringify(cur.home) !== JSON.stringify(next.home)) changes.push("Home page changed");
   await saveSettings(next);
   if (changes.length) await audit("settings", "Settings changed", "Settings", changes.join(" · "));
   res.json(await snapshot());
