@@ -18,7 +18,7 @@ function updateEstimate() {
     : `Costs ${p.credits > left ? red(fmtCredits(p.credits)) : `<b>${fmtCredits(p.credits)}</b>`}`;
   els.estimate.title = (M.kind === "image"
     ? `${q.rate} per image${state.refs.image.length ? ` + ${state.refs.image.length * M.perImage} for uploaded images` : ""}`
-    : `${p.seconds}s${p.inputSeconds ? ` + ${p.inputSeconds}s of reference video` : ""} × ${q.rate} credits`) + ` · you have ${fmtN(left)} · failed ones are free`;
+    : M.perVideo ? `${q.rate} credits per video, any length` : `${p.seconds}s${p.inputSeconds ? ` + ${p.inputSeconds}s of reference video` : ""} × ${q.rate} credits`) + ` · you have ${fmtN(left)} · failed ones are free`;
 }
 function problems() {
   const out = { block: null, warn: null, action: null };

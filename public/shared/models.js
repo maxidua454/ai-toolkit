@@ -50,7 +50,38 @@
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 1, hasImagePrice: true, billInputVideo: false, canContinue: false,
     },
+    // Priced per VIDEO: 4, 6 or 8 s cost the same.
+    veo: {
+      id: "veo", name: "Video Lite", kind: "video", about: "",
+      qualities: [{ id: "720p", rate: 16 }, { id: "1080p", rate: 18 }],   // credits per video
+      defaultQuality: "720p", perVideo: true,
+      promptMin: 1, promptMax: 5000,
+      ratios: ratios("16:9", "9:16", "auto"), defaultRatio: "16:9", autoNeedsImage: true,
+      duration: { min: 4, max: 8, step: 2, default: 8, presets: [4, 6, 8], auto: -1 },
+      // 1 image = first frame, 2 images = first and last frame
+      limits: { images: 2, videos: 0, audios: 0, videoTotalSeconds: 0, audioTotalSeconds: null, imageBytes: 10_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      types: { image: IMAGE, video: [], audio: [] },
+      perImage: 0, billInputVideo: false, canContinue: false,
+    },
+    // Image to video: needs exactly one image; priced per second.
+    grok: {
+      id: "grok", name: "Image to video", kind: "video", about: "",
+      qualities: [{ id: "480p", rate: 2 }, { id: "720p", rate: 3 }, { id: "1080p", rate: 4 }],   // credits per second
+      defaultQuality: "720p",
+      promptMin: 1, promptMax: 4096,
+      ratios: ratios("16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "auto"), defaultRatio: "auto",
+      duration: { min: 1, max: 15, default: 8, presets: [5, 8, 10, 15], auto: -1 },
+      limits: { images: 1, minImages: 1, videos: 0, audios: 0, videoTotalSeconds: 0, audioTotalSeconds: null, imageBytes: 20_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      types: { image: IMAGE, video: [], audio: [] },
+      perImage: 0, billInputVideo: false, canContinue: false,
+    },
   };
+
+  // A length this model can make: inside its range, on its steps (Veo: 4, 6 or 8 s).
+  function fitDuration(D, d) {
+    const step = D.step || 1, x = Math.min(D.max, Math.max(D.min, Number.isFinite(d) ? d : D.default));
+    return Math.min(D.max, D.min + Math.round((x - D.min) / step) * step);
+  }
 
   const typicalSeconds = (model, duration) => MODELS[model]?.kind === "image" ? 40 : Math.max(60, Math.round((duration > 0 ? duration : 10) * 5));
 
@@ -63,6 +94,7 @@
     if (!(duration > 0)) throw new Error("Choose a length");
     const inputSeconds = m.billInputVideo ? videoSeconds.reduce((s, x) => s + Math.ceil(x), 0) : 0;
     const seconds = Math.ceil(duration);
+    if (m.perVideo) return { credits: q.rate, seconds, inputSeconds: 0 };
     return { credits: (seconds + inputSeconds) * q.rate, seconds, inputSeconds };
   }
   // Prices as the admin edits them: { studio: {"720p": 3}, …, picture: {"1K": 2, "2K": 4, image: 1} }
@@ -87,9 +119,9 @@
       if (!m.duration) continue;
       const max = Math.min(b.duration.max, Math.max(b.duration.min + 1, o.maxSeconds || b.duration.max));
       m.duration.max = max;
-      m.duration.default = Math.min(max, Math.max(b.duration.min, o.defaultSeconds || b.duration.default));
+      m.duration.default = fitDuration(m.duration, Math.min(max, Math.max(b.duration.min, o.defaultSeconds || b.duration.default)));
       m.duration.presets = [...new Set([...b.duration.presets.filter((s) => s <= max), max])];
     }
   }
-  return { MODELS, BASE, quote, typicalSeconds, getRates, applyRates, applyCatalog };
+  return { MODELS, BASE, quote, fitDuration, typicalSeconds, getRates, applyRates, applyCatalog };
 });

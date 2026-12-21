@@ -23,7 +23,7 @@ function modelsForm(catalog) {
         ${D ? `<div class="form-row"><label>Max duration (s)</label><input class="field" type="number" step="1" min="${D.min + 1}" max="${D.max}" data-cat="maxSeconds" value="${c.maxSeconds}"><small>kie.ai's real range for this model: ${D.min + 1}–${D.max}s</small></div>
         <div class="form-row"><label>Default duration (s)</label><input class="field" type="number" step="1" min="${D.min}" max="${D.max}" data-cat="defaultSeconds" value="${c.defaultSeconds}"></div>` : ""}
       </div>
-      <div class="table-wrap rates"><table class="tbl"><thead><tr><th>Output</th><th>Label</th><th class="num">Price (credits / ${m.kind === "image" ? "image" : "s"})</th><th class="num">Cost</th><th class="num">Revenue</th><th class="num">Margin</th><th>Enabled</th></tr></thead><tbody>
+      <div class="table-wrap rates"><table class="tbl"><thead><tr><th>Output</th><th>Label</th><th class="num">Price (credits / ${m.kind === "image" ? "image" : m.perVideo ? "video" : "s"})</th><th class="num">Cost</th><th class="num">Revenue</th><th class="num">Margin</th><th>Enabled</th></tr></thead><tbody>
         ${Object.entries(st.rates[m.id]).map(([k, r]) => { const extra = k === "image"; return `<tr><td class="mono">${extra ? "Reference image" : esc(k)}</td>
           <td>${extra ? `<span class="dim">added per upload</span>` : `<input class="field" data-label="${esc(k)}" maxlength="2000" placeholder="${esc(k)}" value="${esc(c.labels?.[k] || k)}" aria-label="Label for ${esc(k)}">`}</td>
           <td class="num"><input class="field" type="number" step="1" min="0" max="1000000" data-rate="${m.id}|${esc(k)}" value="${r}" aria-label="Price for ${esc(k)}"></td>

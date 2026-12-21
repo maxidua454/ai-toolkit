@@ -23,6 +23,19 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   ok("Seedream picks create or edit", sd.model.endsWith("text-to-image") && sd.input.size === "2K" && !sd.input.image_urls && se.model.endsWith("image-to-image") && se.input.image_urls.length === 1);
   const mu = buildTask({ prompt: "p", ratio: "16:9", duration: 5, images: [], previousVideo: null });
   assert.deepStrictEqual(mu, { model: "muse/video-2-0", input: { prompt: "p", ratio: "16:9", duration: 5, resolution: "720p", nsfw_checker: false } }); ok("Studio Video request is the same as before", true);
+  const vt = buildTask({ model: "veo", quality: "1080p", prompt: "a dog", ratio: "9:16", duration: 6 }), vi = buildTask({ model: "veo", quality: "720p", prompt: "@Image1 to @Image2", ratio: "auto", duration: 8, images: ["https://x/a", "https://x/b", "https://x/c"] });
+  ok("Veo request matches kie.ai's docs (Lite, text or first/last frames)", vt.model === "veo-3-1" && vt.input.model === "veo3_lite" && vt.input.resolution === "1080p" && vt.input.duration === 6 && vt.input.aspect_ratio === "9:16" && vt.input.generation_type === "TEXT_2_VIDEO" && !vt.input.image_urls
+    && vi.input.generation_type === "FIRST_AND_LAST_FRAMES_2_VIDEO" && vi.input.image_urls.length === 2 && vi.input.aspect_ratio === "Auto" && vi.input.prompt === "image 1 to image 2", { vt, vi });
+  const gk = buildTask({ model: "grok", quality: "480p", prompt: "@Image1 smiles", ratio: "auto", duration: 15, images: ["https://x/a", "https://x/b"] });
+  ok("Grok 1.5 request matches kie.ai's docs (one image, @image1)", gk.model === "grok-imagine-video-1-5-preview" && gk.input.image_urls.length === 1 && gk.input.resolution === "480p" && gk.input.duration === 15 && gk.input.prompt === "@image1 smiles" && gk.input.enable_audio === true, gk);
+  {
+    const { quote, MODELS, fitDuration } = require(D + "public/shared/models"), costs = require(D + "src/kie/costs");
+    ok("Veo: one price per video, 4, 6 or 8 s", [4, 6, 8].every((d) => quote({ model: "veo", quality: "720p", duration: d }).credits === 16 && quote({ model: "veo", quality: "1080p", duration: d }).credits === 18));
+    ok("Veo: our cost per video 30 / 35 kie.ai credits", [4, 6, 8].every((d) => costs.expected({ model: "veo", quality: "720p", duration: d }) === 30 && costs.expected({ model: "veo", quality: "1080p", duration: d }) === 35));
+    ok("Veo: lengths snap to 4, 6 or 8", fitDuration(MODELS.veo.duration, 5) === 6 && fitDuration(MODELS.veo.duration, 3) === 4 && fitDuration(MODELS.veo.duration, 7) === 8 && fitDuration(MODELS.veo.duration, 99) === 8);
+    ok("Grok: per second 2 / 3 / 4", quote({ model: "grok", quality: "480p", duration: 10 }).credits === 20 && quote({ model: "grok", quality: "720p", duration: 10 }).credits === 30 && quote({ model: "grok", quality: "1080p", duration: 15 }).credits === 60);
+    ok("no loss: every Veo and Grok price covers kie.ai's cost", ["veo", "grok"].every((id) => MODELS[id].qualities.every((q) => [1, 4, 6, 8, 15].every((d) => { const dd = fitDuration(MODELS[id].duration, d); return quote({ model: id, quality: q.id, duration: dd }).credits * costs.API_PER_CREDIT >= costs.expected({ model: id, quality: q.id, duration: dd }); }))));
+  }
 
   await until(async () => (await fetch(B + "/api/health")).ok);
   await req("a", "POST", "/api/admin/login", { password: "adm" });
@@ -34,7 +47,7 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   ok("bad amounts refused", (await week(c1, { credits: 0 })).s === 400 && (await week(c1, { credits: 1.5 })).s === 400 && (await week(c1, { usd: -1 })).s === 400);
   const w1 = await week(c1);
   let m = await me("cred");
-  ok("week: 12,000 credits, 7 days, 3 models", m.creditsLeft === 12000 && Math.abs(m.creditsEndAt - Date.now() - 7 * 864e5) < 5000 && m.models.length === 3, m);
+  ok("week: 12,000 credits, 7 days, 5 models", m.creditsLeft === 12000 && Math.abs(m.creditsEndAt - Date.now() - 7 * 864e5) < 5000 && m.models.length === 5, m);
   ok("double click on Start: one week, one sale", (await week(c1)).s === 409 && (await snap()).sales.filter((x) => x.userId === c1).length === 1);
   { const x = w1.d.sales.find((q) => q.userId === c1); ok("sale recorded at $300", x.usd === 300 && x.credits === 12000); }
   m = await me("gift"); ok("new user can start with credits (50 for 3 days)", m.creditsLeft === 50 && Math.abs(m.creditsEndAt - Date.now() - 3 * 864e5) < 9000, m);
@@ -87,6 +100,15 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   ok("unreadable or too long reference refused", (await gen("cred", { model: "pro", duration: 5, references: { videos: [junk.url] } })).s === 400 && (await gen("cred", { model: "pro", duration: 5, references: { videos: [long.url] } })).s === 400);
   const wrong = await gen("cred", { model: "pro", duration: 5, references: { images: [v42.url] } }); ok("a video can't be passed off as a free image", wrong.s === 400);
   await done(ed.d.id);
+  {
+    const noImg = await gen("cred", { model: "grok", quality: "720p", duration: 5 });
+    ok("Grok without an image: refused, nothing charged", noImg.s === 400 && /needs an image/.test(noImg.d.error), noImg.d);
+    const gv = await gen("cred", { model: "grok", quality: "1080p", duration: 5, references: { images: [img[0]] } });
+    ok("Grok 1080p 5s with an image = 20 credits", gv.s === 200 && gv.d.credits === 20, gv.d);
+    const vv = await gen("cred", { model: "veo", quality: "1080p", duration: 5 });
+    ok("Veo 1080p: 5s becomes 6s, 18 credits", vv.s === 200 && vv.d.credits === 18 && vv.d.duration === 6, vv.d);
+    const ge = await done(gv.d.id), ve = await done(vv.d.id); ok("their real cost is covered", ge.kie.creditsConsumed <= 40 && ve.kie.creditsConsumed <= 36, [ge.kie, ve.kie]);
+  }
 
   // not enough / many at once
   const burst = await Promise.all(Array.from({ length: 8 }, (_, i) => gen("other", { prompt: `b${i} [ok]`, model: "studio", duration: 10 })));

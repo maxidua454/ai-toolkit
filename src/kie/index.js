@@ -33,7 +33,8 @@ module.exports = {
     const d = isMock() ? mock.recordInfo(taskId) : await safe("recordInfo", () => call("GET", `/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`));
     let result = d.response || null;
     if (!result && d.resultJson) { try { result = JSON.parse(d.resultJson); } catch { result = null; } }
-    const urls = result?.resultUrls || result?.result_urls || [];
+    // Veo 1080p puts its link in data.result_urls (the 720p one in data.origin_urls)
+    const urls = result?.resultUrls || result?.result_urls || result?.data?.result_urls || result?.data?.resultUrls || [];
     return {
       state: d.state, resultUrl: urls[0] || null, result,
       creditsConsumed: typeof d.creditsConsumed === "number" ? d.creditsConsumed : null,

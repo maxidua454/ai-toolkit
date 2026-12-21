@@ -5,7 +5,8 @@ import { site } from "../core/site.js";
 import { updateEstimate, updateHint } from "./generate.js";
 
 // ═════════ Composer: ratio & duration ═════════
-const unit = (m) => (m.kind === "image" ? "image" : "sec");
+const unit = (m) => (m.kind === "image" ? "image" : m.perVideo ? "video" : "sec");
+const { fitDuration } = window.StudioModels;
 function renderModels() {
   const ids = state.me?.models || ["studio"];
   els.modelLabel.textContent = `${M.name} · ${M.qualities.find((q) => q.id === state.quality).label}`;
@@ -25,7 +26,7 @@ function setModel(id, quality) {
   $("#durGroup").hidden = !video; $("#soundBadge").hidden = !video || !site.soundLabel;
   if (video) {
     const D = M.duration;
-    els.durRange.min = D.min; els.durRange.max = D.max;
+    els.durRange.min = D.min; els.durRange.max = D.max; els.durRange.step = D.step || 1;
     $("#durTicks").innerHTML = [D.min, Math.round((D.min + D.max) / 2), D.max].map((s) => `<span>${s}s</span>`).join("");
   }
   els.prompt.maxLength = M.promptMax;
@@ -65,7 +66,7 @@ els.ratioPop.addEventListener("mouseover", (e) => {
 function setDuration(d) {
   const D = M.duration;
   if (!D) { updateEstimate(); return saveChoices(); }
-  state.duration = Math.min(D.max, Math.max(D.min, Math.round(d)));
+  state.duration = fitDuration(D, Math.round(d));
   els.durRange.value = state.duration;
   els.durValue.textContent = els.durLabel.textContent = `${state.duration}s`;
   const pct = ((state.duration - D.min) / (D.max - D.min)) * 100;

@@ -32,9 +32,11 @@ const DEFAULT_CATALOG = {
   studio: { name: "Studio Video", about: "Best value, with sound", maxSeconds: 30, defaultSeconds: 10, off: [], labels: {} },
   pro: { name: "HappyWan", about: "Up to real 1080p, with sound", maxSeconds: 45, defaultSeconds: 10, off: [], labels: {} },
   picture: { name: "Seedream 5.5", about: "Images and image editing", off: [], labels: {} },
+  veo: { name: "Veo 3.1", about: "4, 6 or 8 seconds, with sound · one price per video", maxSeconds: 8, defaultSeconds: 8, off: [], labels: {} },
+  grok: { name: "Grok Imagine 1.5", about: "Brings your image to life, with sound", maxSeconds: 15, defaultSeconds: 8, off: [], labels: {} },
 };
 // Only the admin sees these.
-const REAL_NAMES = { studio: "Muse 2", pro: "HappyWan", picture: "Seedream 5.5" };
+const REAL_NAMES = { studio: "Muse 2", pro: "HappyWan", picture: "Seedream 5.5", veo: "Veo 3.1 Lite", grok: "Grok Imagine Video 1.5" };
 
 // Every piece of text below is entirely the owner's choice, including a model's name,
 // description and quality labels — nothing here checks the wording against reality.
@@ -66,6 +68,7 @@ function cleanCatalog(b, cur) {
     // that model can actually render (its min/max seconds) — the only non-cosmetic limit here.
     const max = Number(x.maxSeconds ?? m.maxSeconds), first = Number(x.defaultSeconds ?? m.defaultSeconds);
     if (!Number.isInteger(max) || max <= D.min || max > D.max) throw httpErr(400, `${m.name || id}: kie.ai can generate ${D.min + 1} to ${D.max} seconds on this model, so max duration must be in that range`);
+    if (D.step && ((max - D.min) % D.step || (first - D.min) % D.step)) throw httpErr(400, `${m.name || id}: kie.ai only makes ${D.presets.join(", ")} second videos on this model`);
     if (!Number.isInteger(first) || first < D.min || first > max) throw httpErr(400, `${m.name || id}: default duration must be ${D.min} to ${max} seconds (kie.ai's own range for this model)`);
     m.maxSeconds = max; m.defaultSeconds = first;
   }

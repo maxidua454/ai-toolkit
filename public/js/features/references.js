@@ -40,6 +40,7 @@ function refIssue() {
     const odd = list.find((r) => r.type && !M.types[k].includes(r.type));
     if (odd) return `${odd.name}: ${M.name} can't use this file type.`;
   }
+  if (L.minImages && state.refs.image.length < L.minImages) return `${M.name} needs an image: add one to bring it to life.`;
   if (totalVideoSeconds() > L.videoTotalSeconds + 0.05) return `${M.name}: reference videos can total up to ${L.videoTotalSeconds}s.`;
   if (L.audioTotalSeconds && totalAudioSeconds() > L.audioTotalSeconds + 0.05) return `${M.name}: reference audio can total up to ${L.audioTotalSeconds}s.`;
   const clip = L.clipMinSeconds && [...state.refs.video, ...state.refs.audio].find((r) => r.duration && r.duration < L.clipMinSeconds);

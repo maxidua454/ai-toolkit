@@ -13,7 +13,7 @@ const { creditState } = require("../services/credits");
 const { userView } = require("../services/views");
 const { downloadLink } = require("../services/downloads");
 const { latest, submitAttempt, wakeTracker } = require("../services/tracker");
-const { MODELS, quote, typicalSeconds } = require("../../public/shared/models");
+const { MODELS, quote, typicalSeconds, fitDuration } = require("../../public/shared/models");
 
 router.get("/videos", requireUser, wrap(async (req, res) => {
   const s = await settings();
@@ -40,7 +40,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   if (M.duration) {
     duration = Math.round(Number(b.duration));
     if (duration === -1) throw httpErr(400, "Choose a length"); // the price must be known first
-    duration = Math.min(M.duration.max, Math.max(M.duration.min, Number.isFinite(duration) ? duration : M.duration.default));
+    duration = fitDuration(M.duration, duration);
   }
   const okUrl = (x) => typeof x === "string" && /^https:\/\/\S+$/i.test(x) && x.length < 2000;
   const refs = b.references || {};
@@ -48,6 +48,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   const videos = (refs.videos || []).filter(okUrl).slice(0, M.limits.videos);
   const audios = (refs.audios || []).filter(okUrl).slice(0, M.limits.audios);
   if (ratio === "auto" && M.autoNeedsImage && !images.length) ratio = M.defaultRatio;
+  if (M.limits.minImages && images.length < M.limits.minImages) throw httpErr(400, `${M.name} needs an image: add one, then generate`);
   let previous = null;
   if (b.previousVideoId) {
     previous = await store.getVideo(String(b.previousVideoId));
