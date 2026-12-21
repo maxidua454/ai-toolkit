@@ -48,7 +48,6 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   const videos = (refs.videos || []).filter(okUrl).slice(0, M.limits.videos);
   const audios = (refs.audios || []).filter(okUrl).slice(0, M.limits.audios);
   if (ratio === "auto" && M.autoNeedsImage && !images.length) ratio = M.defaultRatio;
-  if (M.limits.minImages && images.length < M.limits.minImages) throw httpErr(400, `${M.name} needs an image: add one, then generate`);
   let previous = null;
   if (b.previousVideoId) {
     previous = await store.getVideo(String(b.previousVideoId));

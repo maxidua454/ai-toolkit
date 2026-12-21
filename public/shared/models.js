@@ -63,18 +63,6 @@
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 0, billInputVideo: false, canContinue: false,
     },
-    // Image to video: needs exactly one image; priced per second.
-    grok: {
-      id: "grok", name: "Image to video", kind: "video", about: "",
-      qualities: [{ id: "480p", rate: 2 }, { id: "720p", rate: 3 }, { id: "1080p", rate: 4 }],   // credits per second
-      defaultQuality: "720p",
-      promptMin: 1, promptMax: 4096,
-      ratios: ratios("16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "auto"), defaultRatio: "auto",
-      duration: { min: 1, max: 15, default: 8, presets: [5, 8, 10, 15], auto: -1 },
-      limits: { images: 1, minImages: 1, videos: 0, audios: 0, videoTotalSeconds: 0, audioTotalSeconds: null, imageBytes: 20_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
-      types: { image: IMAGE, video: [], audio: [] },
-      perImage: 0, billInputVideo: false, canContinue: false,
-    },
   };
 
   // A length this model can make: inside its range, on its steps (Veo: 4, 6 or 8 s).

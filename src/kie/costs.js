@@ -3,14 +3,13 @@
 const { MODELS } = require("../../public/shared/models");
 
 const API_PER_CREDIT = 2; // one customer credit may cover at most this many kie.ai credits
-// studio = Muse 2, pro = HappyWan, picture = Seedream 5.5, veo = Veo 3.1 Lite, grok = Grok Imagine Video 1.5
-// (Veo and Grok checked on kie.ai/pricing 2026-12-21)
+// studio = Muse 2, pro = HappyWan, picture = Seedream 5.5, veo = Veo 3.1 Lite
+// (Veo checked on kie.ai/pricing and with a real video on 2026-12-21: 720p 4 s charged exactly 30)
 const RATES = {
   studio: { "720p": 6 },                      // per second
   pro: { "720p": 20, "1080p": 40 },      // per second, uploaded reference videos included
   picture: { "1K": 3.6, "2K": 6.3 },         // per image
   veo: { "720p": 30, "1080p": 35 },          // per VIDEO, same for 4, 6 or 8 s
-  grok: { "480p": 2.4, "720p": 4.5, "1080p": 8 }, // per second
 };
 const PER_IMAGE = { picture: 1.44 };         // per uploaded image
 
