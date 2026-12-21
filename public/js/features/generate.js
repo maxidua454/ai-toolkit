@@ -13,9 +13,9 @@ import { refreshMe } from "./account.js";
 function updateEstimate() {
   if (!state.me) { els.estimate.innerHTML = ""; return; }
   const p = price(), left = creditsLeft(), q = M.qualities.find((x) => x.id === state.quality);
-  const red = (t) => `<b style="color:var(--danger)">${t}</b>`;
-  els.estimate.innerHTML = creditsEnded() ? red("Credits ended") : !state.me.creditsEndAt ? red("No credits yet")
-    : `Costs ${p.credits > left ? red(fmtCredits(p.credits)) : `<b>${fmtCredits(p.credits)}</b>`}`;
+  const warn = creditsEnded() ? "No credits left" : state.me.creditsState === "none" ? "No credits yet" : "";
+  const html = (warn ? `<span class="est-warn">${warn}</span>` : "") + `<span class="est-cost${p.credits > left ? " short" : ""}">Costs <b>${fmtCredits(p.credits)}</b></span>`;
+  if (els.estimate.innerHTML !== html) els.estimate.innerHTML = html; // only redraw (and animate) when it really changes
   els.estimate.title = (M.kind === "image"
     ? `${q.rate} per image${state.refs.image.length ? ` + ${state.refs.image.length * M.perImage} for uploaded images` : ""}`
     : M.perVideo ? `${q.rate} credits per video, any length` : `${p.seconds}s${p.inputSeconds ? ` + ${p.inputSeconds}s of reference video` : ""} × ${q.rate} credits`) + ` · you have ${fmtN(left)} · failed ones are free`;

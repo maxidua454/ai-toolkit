@@ -8,6 +8,7 @@ const { cleanSite, cleanCatalog } = require("../../services/catalog");
 const { cleanHome } = require("../../../public/shared/home");
 const { snapshot } = require("../../services/overview");
 const { MODELS, getRates } = require("../../../public/shared/models");
+const { UNITS, NEVER } = require("../../../public/shared/duration");
 
 router.put("/settings", wrap(async (req, res) => {
   const cur = await settings(true), b = req.body || {};
@@ -26,7 +27,8 @@ router.put("/settings", wrap(async (req, res) => {
     home: cleanHome(b.home, cur.home),
     defaultModel: Object.hasOwn(MODELS, String(b.defaultModel)) ? b.defaultModel : cur.defaultModel,
     packageCredits: Math.max(1, parseInt(b.packageCredits ?? cur.packageCredits, 10) || cur.packageCredits),
-    packageDays: Math.min(365, Math.max(1, parseInt(b.packageDays ?? cur.packageDays, 10) || cur.packageDays)),
+    packageAmount: Math.max(1, parseInt(b.packageAmount ?? cur.packageAmount, 10) || cur.packageAmount),
+    packageUnit: Object.hasOwn(UNITS, String(b.packageUnit)) || b.packageUnit === NEVER ? String(b.packageUnit) : cur.packageUnit,
     packageUsd: Math.max(0, Number(b.packageUsd ?? cur.packageUsd) || 0),
     modelsOff: Array.isArray(b.modelsOff) ? Object.keys(MODELS).filter((m) => b.modelsOff.includes(m)) : cur.modelsOff,
     paused: !!(b.paused ?? cur.paused),

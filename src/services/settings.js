@@ -11,6 +11,8 @@ function complete(saved) {
   const s = { ...DEFAULT_SETTINGS, ...(saved || {}) };
   s.rates = Object.fromEntries(Object.entries(s.rates || {}).map(([id, r]) => [OLD_IDS[id] || id, r]));
   s.modelsOff = (s.modelsOff || []).map((id) => OLD_IDS[id] || id);
+  if (s.packageDays != null && s.packageUnit == null) { s.packageAmount = s.packageDays; s.packageUnit = "days"; }
+  delete s.packageDays;
   s.site = fullSite(s.site); s.catalog = fullCatalog(s.catalog); s.home = fullHome(s.home);
   return s;
 }

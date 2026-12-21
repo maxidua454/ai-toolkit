@@ -7,7 +7,7 @@ import { closeDrawer, showVideo, showUser } from "./ui/drawer.js";
 import { siteForm, readSite, updatePreview } from "./pages/site.js";
 import { homeForm, readHome } from "./pages/home.js";
 import { modelsForm, readModels, updateMargin } from "./pages/models.js";
-import { closeDialog, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog } from "./ui/dialogs.js";
+import { closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog } from "./ui/dialogs.js";
 import { rerender } from "./router.js";
 
 async function save(changes, done) {
@@ -38,6 +38,10 @@ document.addEventListener("click", async (e) => {
   }
   const wk = e.target.closest("[data-week]"); if (wk) { e.stopPropagation(); return weekDialog(wk.dataset.week); }
   const adj = e.target.closest("[data-adjust]"); if (adj) { e.stopPropagation(); return adjustDialog(adj.dataset.adjust); }
+  const lm = e.target.closest("[data-limit]");
+  if (lm) return quickLimit(lm.dataset.limit, { limit: { amount: 24, unit: "hours" } }, "24 hours started now");
+  const nl = e.target.closest("[data-nolimit]");
+  if (nl) { if (!confirm("Remove the time limit? The credits will stay until they are used.")) return; return quickLimit(nl.dataset.nolimit, { noLimit: true }, "Time limit removed"); }
   const ec = e.target.closest("[data-endcredits]");
   if (ec) {
     const u = state.data.users.find((x) => x.id === ec.dataset.endcredits);
@@ -92,7 +96,7 @@ document.addEventListener("click", async (e) => {
   if (id === "exportCsv") exportCsv();
   if (id === "saveSettings") {
     const s = { leadDays: Math.max(0, parseInt($("#setLead").value, 10) || 0), paused: $("#setPaused").checked, lowBalanceAlert: Math.max(0, parseInt($("#setLow").value, 10) || 0), keepMinutes: Math.max(5, parseInt($("#setKeep").value, 10) || 60), autoRetries: Math.min(5, Math.max(0, parseInt($("#setRetries").value, 10) || 0)) };
-    Object.assign(s, { packageCredits: parseInt($("#setPkgCredits").value, 10), packageDays: parseInt($("#setPkgDays").value, 10), packageUsd: parseFloat($("#setPkgUsd").value) || 0 });
+    Object.assign(s, { packageCredits: parseInt($("#setPkgCredits").value, 10), packageAmount: parseInt($("#setPkgAmount").value, 10), packageUnit: $("#setPkgUnit").value, packageUsd: parseFloat($("#setPkgUsd").value) || 0 });
     save(s, "Settings saved");
   }
 });

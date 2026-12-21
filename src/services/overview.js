@@ -15,7 +15,7 @@ async function snapshot() {
   ]);
   const withCredits = Object.keys(periods), usage = await store.usage(withCredits.map((id) => periods[id].id)), t = now();
   const creditsOf = Object.fromEntries(withCredits.map((id, i) => {
-    const p = periods[id], { used, cost } = usage[i], expired = t >= p.endsAt;
+    const p = periods[id], { used, cost } = usage[i], expired = p.endsAt != null && t >= p.endsAt;
     return [id, { ...p, used, cost, expired, left: expired ? 0 : Math.max(0, p.credits - used) }];
   }));
   return {
@@ -26,6 +26,7 @@ async function snapshot() {
     topups, sales, audit: auditList, settings: { ...s, rates: getRates() }, minRates: costs.minRates, unitCosts: costs.unitCosts,
     kie: k || { balance: 0, checkedAt: null },
     server: { store: store.kind, kie: kie.configured() ? (kie.isMock() ? "mock" : "configured") : "missing", kieKeyEnd: kie.keyEnd() },
+    serverNow: now(), // the admin panel uses this, not the admin computer's own clock
   };
 }
 

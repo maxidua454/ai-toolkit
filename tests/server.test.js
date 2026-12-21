@@ -39,16 +39,17 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   const mk = async (n, extra = {}) => { const r = await req("a", "POST", "/api/admin/users", { name: n, email: n + "@t.co", password: "secret1", ...extra }); await req(n, "POST", "/api/login", { email: n + "@t.co", password: "secret1" }); return r.d.users.find((u) => u.name === n).id; };
   const c1 = await mk("cred"), c2 = await mk("other"), c3 = await mk("gift", { credits: 50, days: 3, usd: 0 });
   const snap = async () => (await req("a", "GET", "/api/admin/snapshot")).d, me = async (w) => (await req(w, "GET", "/api/me")).d;
+  const endOf = async (id) => (await snap()).users.find((u) => u.id === id).credits;
   const week = (id, b) => req("a", "POST", `/api/admin/users/${id}/credits`, { credits: 12000, days: 7, usd: 300, ...b });
   ok("starting a week needs the admin", (await req("cred", "POST", `/api/admin/users/${c1}/credits`, { credits: 9, days: 1, usd: 0 })).s === 401);
   ok("bad amounts refused", (await week(c1, { credits: 0 })).s === 400 && (await week(c1, { credits: 1.5 })).s === 400 && (await week(c1, { usd: -1 })).s === 400);
   const w1 = await week(c1);
   let m = await me("cred");
-  ok("week: 12,000 credits, 7 days, 4 models", m.creditsLeft === 12000 && Math.abs(m.creditsEndAt - Date.now() - 7 * 864e5) < 5000 && m.models.length === 4, m);
+  { const c = await endOf(c1); ok("week: 12,000 credits, exactly 7 days, 4 models", m.creditsLeft === 12000 && c.endsAt - c.startsAt === 7 * 864e5 && m.models.length === 4, { m, c }); }
   ok("double click on Start: one week, one sale", (await week(c1)).s === 409 && (await snap()).sales.filter((x) => x.userId === c1).length === 1);
   { const x = w1.d.sales.find((q) => q.userId === c1); ok("sale recorded at $300", x.usd === 300 && x.credits === 12000); }
-  m = await me("gift"); ok("new user can start with credits (50 for 3 days)", m.creditsLeft === 50 && Math.abs(m.creditsEndAt - Date.now() - 3 * 864e5) < 9000, m);
-  m = await me("other"); ok("user without credits: 0, clear refusal", m.creditsLeft === 0 && m.creditsEndAt === null && (await req("other", "POST", "/api/videos", { prompt: "hello", duration: 5 })).s === 402, m);
+  m = await me("gift"); { const c = await endOf(c3); ok("new user can start with credits (50 for 3 days)", m.creditsLeft === 50 && c.endsAt - c.startsAt === 3 * 864e5, { m, c }); }
+  m = await me("other"); ok("user without credits: 0, clear refusal", m.creditsLeft === 0 && m.creditsState === "none" && (await req("other", "POST", "/api/videos", { prompt: "hello", duration: 5 })).s === 402, m);
 
   const gen = (w, b) => req(w, "POST", "/api/videos", { prompt: "test prompt [ok]", ...b });
   const done = (id) => until(async () => { const v = (await snap()).videos.find((x) => x.id === id); return ["completed", "failed"].includes(v.status) && v; });
@@ -132,7 +133,7 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   // admin: everything else
   const adj = (b) => req("a", "POST", `/api/admin/users/${c1}/credits/adjust`, b), left0 = (await me("cred")).creditsLeft;
   await adj({ mode: "set", amount: 777 }); ok("set exactly 777", (await me("cred")).creditsLeft === 777);
-  const far = Date.now() + 20 * 864e5; await adj({ endsAt: far }); m = await me("cred"); ok("move the end date only", m.creditsEndAt === far && m.creditsLeft === 777, m);
+  const far = Date.now() + 20 * 864e5; await adj({ endsAt: far }); m = await me("cred"); ok("move the end date only", (await endOf(c1)).endsAt === far && m.creditsLeft === 777, m);
   ok("past end date and fractions refused", (await adj({ endsAt: Date.now() - 1000 })).s === 400 && (await adj({ amount: 1.5 })).s === 400 && (await adj({ amount: -5 })).s === 400);
   const setRates = async (rates) => req("a", "PUT", "/api/admin/settings", { ...(await snap()).settings, rates });
   ok("admin can price below cost: it's their call, not blocked", (await setRates({ pro: { "720p": 9 } })).s === 200 && (await setRates({ picture: { image: 0 } })).s === 200);
