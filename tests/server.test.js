@@ -21,6 +21,10 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   ok("HappyWan request matches its docs", hw.model === "happywan/video" && hw.input.resolution === "720P" && hw.input.aspect_ratio === "adaptive" && hw.input.prompt === "Image1 waves at Video2" && hw.input.duration === 10 && hw.input.reference_task_type === "reference", hw);
   const sd = buildTask({ model: "picture", quality: "2K", prompt: "a cat", ratio: "1:1" }), se = buildTask({ model: "picture", quality: "1K", prompt: "edit", ratio: "auto", images: ["https://x/i"] });
   ok("Seedream picks create or edit", sd.model.endsWith("text-to-image") && sd.input.size === "2K" && !sd.input.image_urls && se.model.endsWith("image-to-image") && se.input.image_urls.length === 1);
+  const gc = buildTask({ model: "canvas", quality: "2K", prompt: "a cat", ratio: "1:1" }), ge = buildTask({ model: "canvas", quality: "1K", prompt: "@Image1 edit", ratio: "auto", images: ["https://x/i"] });
+  ok("GPT Image 2 picks create or edit", gc.model === "gpt-image-2-text-to-image" && gc.input.resolution === "2K" && !gc.input.input_urls && ge.model === "gpt-image-2-image-to-image" && ge.input.input_urls.length === 1 && ge.input.prompt === "image 1 edit", { gc, ge });
+  const nb = buildTask({ model: "prism", quality: "1K", prompt: "@Image1 fuse with @Image2", ratio: "16:9", images: ["https://x/a", "https://x/b"] });
+  ok("Nano Banana Pro request matches its docs", nb.model === "nano-banana-pro" && nb.input.resolution === "1K" && nb.input.output_format === "png" && nb.input.image_input.length === 2 && nb.input.prompt === "image 1 fuse with image 2", nb);
   const mu = buildTask({ prompt: "p", ratio: "16:9", duration: 5, images: [], previousVideo: null });
   assert.deepStrictEqual(mu, { model: "muse/video-2-0", input: { prompt: "p", ratio: "16:9", duration: 5, resolution: "720p", nsfw_checker: false } }); ok("Studio Video request is the same as before", true);
   const vt = buildTask({ model: "veo", quality: "1080p", prompt: "a dog", ratio: "9:16", duration: 6 }), vi = buildTask({ model: "veo", quality: "720p", prompt: "@Image1 to @Image2", ratio: "auto", duration: 8, images: ["https://x/a", "https://x/b", "https://x/c"] });
@@ -45,7 +49,7 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   ok("bad amounts refused", (await week(c1, { credits: 0 })).s === 400 && (await week(c1, { credits: 1.5 })).s === 400 && (await week(c1, { usd: -1 })).s === 400);
   const w1 = await week(c1);
   let m = await me("cred");
-  { const c = await endOf(c1); ok("week: 12,000 credits, exactly 7 days, 4 models", m.creditsLeft === 12000 && c.endsAt - c.startsAt === 7 * 864e5 && m.models.length === 4, { m, c }); }
+  { const c = await endOf(c1); ok("week: 12,000 credits, exactly 7 days, 6 models", m.creditsLeft === 12000 && c.endsAt - c.startsAt === 7 * 864e5 && m.models.length === 6, { m, c }); }
   ok("double click on Start: one week, one sale", (await week(c1)).s === 409 && (await snap()).sales.filter((x) => x.userId === c1).length === 1);
   { const x = w1.d.sales.find((q) => q.userId === c1); ok("sale recorded at $300", x.usd === 300 && x.credits === 12000); }
   m = await me("gift"); { const c = await endOf(c3); ok("new user can start with credits (50 for 3 days)", m.creditsLeft === 50 && c.endsAt - c.startsAt === 3 * 864e5, { m, c }); }
@@ -58,26 +62,31 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
     ["HappyWan 720p 10s = 100", { model: "pro", quality: "720p", duration: 10 }, 100, 200],
     ["HappyWan 720p 45s = 450", { model: "pro", quality: "720p", duration: 45 }, 450, 900],
     ["Seedream 1K = 2", { model: "picture", quality: "1K" }, 2, 3.6],
+    ["Seedream 1.5K = 2", { model: "picture", quality: "1.5K" }, 2, 3.6],
     ["Seedream 2K = 4", { model: "picture", quality: "2K" }, 4, 6.3],
+    ["GPT Image 2 1K = 3", { model: "canvas", quality: "1K" }, 3, 6],
+    ["GPT Image 2 2K = 5", { model: "canvas", quality: "2K" }, 5, 10],
+    ["Nano Banana Pro 1K = 9", { model: "prism", quality: "1K" }, 9, 18],
+    ["Nano Banana Pro 2K = 9", { model: "prism", quality: "2K" }, 9, 18],
   ];
   const started = await Promise.all(jobs.map(([, b, credits]) => gen("cred", { ...b, credits })));
-  ok("all five start", started.every((r) => r.s === 200), started.map((r) => r.d.error));
-  m = await me("cred"); ok("credits are reserved at once (646)", m.creditsLeft === 12000 - 646, m.creditsLeft);
+  ok("all ten start", started.every((r) => r.s === 200), started.map((r) => r.d.error));
+  m = await me("cred"); ok("credits are reserved at once (674)", m.creditsLeft === 12000 - 674, m.creditsLeft);
   const ends = await Promise.all(started.map((r) => done(r.d.id)));
   jobs.forEach(([n, , credits, api], i) => ok(n, ends[i].status === "completed" && ends[i].credits === credits && Math.abs(ends[i].kie.creditsConsumed - api) < 0.01, ends[i]));
   let s = await snap(), u = s.users.find((x) => x.id === c1);
-  ok("success keeps the charge; real cost tracked", u.credits.left === 11354 && Math.abs(u.credits.cost - 1289.9) < 0.01, u.credits);
-  ok("all 5 counted as made, even when finishing together", u.videosMade === 5, u.videosMade);
+  ok("success keeps the charge; real cost tracked", u.credits.left === 11326 && Math.abs(u.credits.cost - 1345.5) < 0.01, u.credits);
+  ok("all 10 counted as made, even when finishing together", u.videosMade === 10, u.videosMade);
   ok("customer sees no provider task id or cost", !/task|kie|expectedCost|periodId/i.test(Object.keys(started[0].d).join()), Object.keys(started[0].d));
 
   // failures
   const f = await gen("cred", { prompt: "x [fail-always]", model: "pro", quality: "720p", duration: 10 });
-  ok("reserved while failing", (await me("cred")).creditsLeft === 11354 - 100);
-  const fv = await done(f.d.id); ok("failed 3 times, then refunded once", fv.status === "failed" && fv.attempts.length === 3 && (await me("cred")).creditsLeft === 11354);
+  ok("reserved while failing", (await me("cred")).creditsLeft === 11326 - 100);
+  const fv = await done(f.d.id); ok("failed 3 times, then refunded once", fv.status === "failed" && fv.attempts.length === 3 && (await me("cred")).creditsLeft === 11326);
   const r1 = await gen("cred", { prompt: "y [fail-once]", model: "studio", duration: 10 }); await done(r1.d.id);
-  ok("failed once, retried, charged once", (await me("cred")).creditsLeft === 11354 - 30);
+  ok("failed once, retried, charged once", (await me("cred")).creditsLeft === 11326 - 30);
   const k = { prompt: "same click [ok]", model: "studio", duration: 10, requestKey: "kk" }, [a1, a2] = await Promise.all([gen("cred", k), gen("cred", k)]); const a3 = await gen("cred", k);
-  ok("same click three times: one video, one charge", a3.s === 200 && [a1, a2].some((x) => x.s === 200) && (await me("cred")).creditsLeft === 11354 - 60, [a1.s, a2.s, a3.s]);
+  ok("same click three times: one video, one charge", a3.s === 200 && [a1, a2].some((x) => x.s === 200) && (await me("cred")).creditsLeft === 11326 - 60, [a1.s, a2.s, a3.s]);
   await done(a3.d.id);
 
   // rules

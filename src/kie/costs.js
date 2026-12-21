@@ -3,12 +3,14 @@
 const { MODELS } = require("../../public/shared/models");
 
 const API_PER_CREDIT = 2; // one customer credit may cover at most this many kie.ai credits
-// studio = Muse 2, pro = HappyWan, picture = Seedream 5.5, veo = Veo 3.1 Lite
+// studio = Muse 2, pro = HappyWan, picture = Seedream 5.5, canvas = GPT Image 2, prism = Nano Banana Pro, veo = Veo 3.1 Lite
 // (Veo checked on kie.ai/pricing and with a real video on 2026-12-21: 720p 4 s charged exactly 30)
 const RATES = {
   studio: { "720p": 6 },                      // per second
   pro: { "720p": 20 },                    // per second, uploaded reference videos included
-  picture: { "1K": 3.6, "2K": 6.3 },         // per image
+  picture: { "1K": 3.6, "1.5K": 3.6, "2K": 6.3 },  // per image
+  canvas: { "1K": 6, "2K": 10 },              // per image (kie.ai official rate, checked 2026-12-21)
+  prism: { "1K": 18, "2K": 18 },              // per image (kie.ai official rate, checked 2026-12-21)
   veo: { "720p": 30, "1080p": 35 },          // per VIDEO, same for 4, 6 or 8 s
 };
 const PER_IMAGE = { picture: 1.44 };         // per uploaded image

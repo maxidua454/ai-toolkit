@@ -32,10 +32,12 @@ const DEFAULT_CATALOG = {
   studio: { name: "Studio Video", about: "Best value, with sound", maxSeconds: 30, defaultSeconds: 10, off: [], labels: {} },
   pro: { name: "HappyWan", about: "With sound", maxSeconds: 45, defaultSeconds: 10, off: [], labels: {} },
   picture: { name: "Seedream 5.5", about: "Images and image editing", off: [], labels: {} },
+  canvas: { name: "GPT Image 2", about: "Images and image editing", off: [], labels: {} },
+  prism: { name: "Nano Banana Pro", about: "Images with reference photos", off: [], labels: {} },
   veo: { name: "Veo 3.1", about: "4, 6 or 8 seconds, with sound · one price per video", maxSeconds: 8, defaultSeconds: 8, off: [], labels: {} },
 };
 // Only the admin sees these.
-const REAL_NAMES = { studio: "Muse 2", pro: "HappyWan", picture: "Seedream 5.5", veo: "Veo 3.1 Lite" };
+const REAL_NAMES = { studio: "Muse 2", pro: "HappyWan", picture: "Seedream 5.5", canvas: "GPT Image 2", prism: "Nano Banana Pro", veo: "Veo 3.1 Lite" };
 
 // Every piece of text below is entirely the owner's choice, including a model's name,
 // description and quality labels — nothing here checks the wording against reality.

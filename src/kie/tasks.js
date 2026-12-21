@@ -14,6 +14,15 @@ function buildTask({ model = "studio", quality, prompt, ratio, duration, images 
     if (images.length) input.image_urls = images;
     return { model: images.length ? "seedream/5-5-image-to-image" : "seedream/5-5-text-to-image", input };
   }
+  if (model === "canvas") {
+    const input = { prompt: prompt.replace(/@Image(\d+)/g, "image $1"), aspect_ratio: ratio, resolution: quality };
+    if (images.length) input.input_urls = images;
+    return { model: images.length ? "gpt-image-2-image-to-image" : "gpt-image-2-text-to-image", input };
+  }
+  if (model === "prism") {
+    const input = { prompt: prompt.replace(/@Image(\d+)/g, "image $1"), aspect_ratio: ratio, resolution: quality, output_format: "png", image_input: images };
+    return { model: "nano-banana-pro", input };
+  }
   if (model === "veo") {
     // Veo 3.1 Lite (the only tier kie.ai still runs). 1 image = first frame, 2 = first and last frame.
     const input = { model: "veo3_lite", prompt: prompt.replace(/@Image(\d+)/g, "image $1"), aspect_ratio: ratio === "auto" ? "Auto" : ratio, resolution: quality, duration, generation_type: images.length ? "FIRST_AND_LAST_FRAMES_2_VIDEO" : "TEXT_2_VIDEO" };

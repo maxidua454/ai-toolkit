@@ -40,7 +40,7 @@
     },
     picture: {
       id: "picture", name: "Image", kind: "image", about: "",
-      qualities: [{ id: "1K", rate: 2 }, { id: "2K", rate: 4 }],   // credits per image
+      qualities: [{ id: "1K", rate: 2 }, { id: "1.5K", rate: 2 }, { id: "2K", rate: 4 }],   // credits per image
       defaultQuality: "1K",
       promptMin: 5, promptMax: 5000,
       // "auto" only works when editing an uploaded image
@@ -49,6 +49,28 @@
       limits: { images: 10, videos: 0, audios: 0, imageBytes: 10_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 1, hasImagePrice: true, billInputVideo: false, canContinue: false,
+    },
+    canvas: {
+      id: "canvas", name: "Image Pro", kind: "image", about: "",
+      qualities: [{ id: "1K", rate: 3 }, { id: "2K", rate: 5 }],   // credits per image
+      defaultQuality: "1K",
+      promptMin: 1, promptMax: 20000,
+      ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "auto",
+      duration: null,
+      limits: { images: 16, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      types: { image: IMAGE, video: [], audio: [] },
+      perImage: 0, billInputVideo: false, canContinue: false,
+    },
+    prism: {
+      id: "prism", name: "Visual AI", kind: "image", about: "",
+      qualities: [{ id: "1K", rate: 9 }, { id: "2K", rate: 9 }],   // credits per image
+      defaultQuality: "1K",
+      promptMin: 1, promptMax: 20000,
+      ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "1:1",
+      duration: null,
+      limits: { images: 8, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      types: { image: IMAGE, video: [], audio: [] },
+      perImage: 0, billInputVideo: false, canContinue: false,
     },
     // Priced per VIDEO: 4, 6 or 8 s cost the same.
     veo: {
