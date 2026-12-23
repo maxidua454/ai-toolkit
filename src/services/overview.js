@@ -24,7 +24,8 @@ async function snapshot() {
     defaults: { site: DEFAULT_SITE, catalog: DEFAULT_CATALOG, home: DEFAULT_HOME }, realNames: REAL_NAMES,
     videos: videos.map((v) => ({ ...v, model: modelOf(v), kie: { ...v.kie, raw: undefined } })),
     topups, sales, audit: auditList, settings: { ...s, rates: getRates() }, minRates: costs.minRates, unitCosts: costs.unitCosts,
-    kie: k || { balance: 0, checkedAt: null },
+    // no key yet: no balance (an older saved number would belong to another account)
+    kie: kie.configured() ? k || { balance: 0, checkedAt: null } : { balance: 0, checkedAt: null, noKey: true },
     server: { store: store.kind, kie: kie.configured() ? (kie.isMock() ? "mock" : "configured") : "missing", kieKeyEnd: kie.keyEnd() },
     serverNow: now(), // the admin panel uses this, not the admin computer's own clock
   };

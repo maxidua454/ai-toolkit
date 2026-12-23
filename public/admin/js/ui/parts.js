@@ -28,7 +28,8 @@ function planText(p) {
 function alertsHTML(s) {
   const d = state.data, out = [];
   if (d.settings.paused) out.push(`<div class="alert warn">${ICONS.warn}<div><b>Generation is paused.</b> Users can't start new videos. Turn it back on in Settings.</div></div>`);
-  if (d.kie.balance < d.settings.lowBalanceAlert) out.push(`<div class="alert bad">${ICONS.warn}<div><b>BeatAPI balance is low:</b> ${n0(d.kie.balance)} credits (alert at ${n0(d.settings.lowBalanceAlert)}). Top up on BeatAPI, then record it under API credits.</div></div>`);
+  if (d.kie.noKey) out.push(`<div class="alert bad">${ICONS.warn}<div><b>No BeatAPI key yet.</b> Generation is off until you paste your BeatAPI key in <a href="#/settings">Settings</a>. The balance shows here once it is connected.</div></div>`);
+  else if (d.kie.balance < d.settings.lowBalanceAlert) out.push(`<div class="alert bad">${ICONS.warn}<div><b>BeatAPI balance is low:</b> ${n0(d.kie.balance)} credits (alert at ${n0(d.settings.lowBalanceAlert)}). Top up on BeatAPI, then record it under API credits.</div></div>`);
   const off = (d.settings.modelsOff || []).map((m) => MODELS[m]?.name).filter(Boolean);
   if (off.length) {
     const auto = d.audit.find((a) => a.action === "Model switched off" && off.includes(a.target));
