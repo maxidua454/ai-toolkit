@@ -10,7 +10,7 @@ const DEFAULT_SITE = {
   signTitle: "Welcome back", signText: "Sign in to start creating.",
   notice: "", contact: "",
   pausedText: "Generation is paused right now. Please try again later.",
-  noCreditsText: "No credits left. Ask your admin to add more.",
+  noCreditsText: "No credits left. Pick a pack to keep creating.",
   generateLabel: "Generate", referenceLabel: "Reference", soundLabel: "Sound", signButton: "Sign in",
   modelsNote: "Prices in credits. Failed generations are free.",
   promptVideo: "Describe your video: scene, action, camera, dialogue… Type @ to use a reference",

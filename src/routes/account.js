@@ -2,7 +2,9 @@
 const router = require("express").Router();
 const store = require("../storage");
 const { wrap, httpErr, setCookie, rateLimit } = require("../lib/http");
-const { makeToken, checkPassword } = require("../lib/security");
+const { makeToken, checkPassword, hashPassword } = require("../lib/security");
+const { now, uid } = require("../lib/util");
+const { audit } = require("../services/audit");
 const { requireUser } = require("../middleware/auth");
 const { settings } = require("../services/settings");
 const { addPage } = require("../services/live");
@@ -18,7 +20,27 @@ router.post("/login", wrap(async (req, res) => {
   setCookie(res, req, "studio_user", makeToken({ r: "user", u: u.id, v: u.sessionVersion || 0 }, 30), 30);
   res.json({ ok: true });
 }));
-router.post("/logout", (req, res) => { setCookie(res, req, "studio_user", "", 0); res.json({ ok: true }); });
+// New customers make their own account (no credits yet; they buy a pack next).
+router.post("/signup", wrap(async (req, res) => {
+  const name = String(req.body?.name || "").trim().replace(/\s+/g, " ").slice(0, 80);
+  const email = String(req.body?.email || "").trim().toLowerCase().slice(0, 120), pw = String(req.body?.password || "");
+  rateLimit("signup:" + (req.ip || ""), 5, 60 * 60000); // a few accounts per hour from one place, so bots can't flood it
+  if (!name) throw httpErr(400, "Enter your name");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw httpErr(400, "Enter a valid email");
+  if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/\d/.test(pw)) throw httpErr(400, "Your password needs 8+ characters with an uppercase letter, a lowercase letter and a number");
+  if (pw.length > 200) throw httpErr(400, "That password is too long");
+  if (!(await store.claim("signup:" + email, 30))) throw httpErr(409, "This account is already being created");
+  let u;
+  try {
+    if ((await store.allUsers()).some((x) => x.email.toLowerCase() === email)) throw httpErr(409, "An account with this email already exists. Sign in instead");
+    u = { id: uid("u"), name, email, passwordHash: hashPassword(pw), videosMade: 0, status: "active", createdAt: now(), sessionVersion: 1, signedUp: true };
+    await store.saveUser(u);
+    await audit("users", "Customer signed up", name, email);
+  } finally { await store.unclaim("signup:" + email).catch(() => {}); }
+  setCookie(res, req, "studio_user", makeToken({ r: "user", u: u.id, v: u.sessionVersion }, 30), 30);
+  res.json({ ok: true });
+}));
+router.post("/logout",(req, res) => { setCookie(res, req, "studio_user", "", 0); res.json({ ok: true }); });
 
 router.get("/me", requireUser, wrap(async (req, res) => {
   const [s, c] = await Promise.all([settings(), creditState(req.user.id)]);

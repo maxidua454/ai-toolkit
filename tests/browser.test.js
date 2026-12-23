@@ -35,7 +35,7 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await click("#dialogForm [type=submit]"); await until(async () => /12,000/.test(await txt("#drawerBody"))); ok("week started from the admin page", true);
 
   // customer
-  const login = async (e) => { await send("Page.navigate", { url: B + "/app" }); await until(() => ev(`!document.getElementById('auth').hidden`)); await ev(`document.getElementById('authEmail').value='${e}';document.getElementById('authPass').value='secret1';document.querySelector('.auth-btn').click()`); };
+  const login = async (e) => { await send("Page.navigate", { url: B + "/app" }); await until(() => ev(`!document.getElementById('auth').hidden && document.getElementById('authForm').dataset.ready`)); await ev(`document.getElementById('authEmail').value='${e}';document.getElementById('authPass').value='secret1';document.querySelector('.auth-btn').click()`); };
   await login("c@t.co"); await until(async () => (await txt("#balanceValue")) === "12,000 credits"); ok("customer sees 12,000 credits", true);
   ok("price shown before generating: 10s = 30", (await txt("#estimate")) === "Costs 30 credits", await txt("#estimate"));
   ok("no Auto length", !/Auto length/.test(await ev("document.body.innerHTML")));
@@ -77,11 +77,11 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await size(1440, 900); await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#fGrid .card').length > 0"));
   await sleep(1200);
   const homeText = await txt("body");
-  ok("home page: title, 3 numbers, samples, steps, features, packs and questions all shown", /Create cinematic AI videos/.test(homeText) && await ev("document.querySelectorAll('#hStats .stat').length === 3 && document.querySelectorAll('#sGrid .tile:not(.clone)').length === 6 && document.querySelectorAll('#stGrid .step').length === 3 && document.querySelectorAll('#fGrid .card').length === 6 && document.querySelectorAll('#pGrid .plan').length === 7 && document.querySelectorAll('#qList details').length === 6 && document.querySelectorAll('#ctGrid .card').length === 3"), homeText.slice(0, 300));
+  ok("home page: title, 3 numbers, samples, steps, features, packs and questions all shown", /Create cinematic AI videos/.test(homeText) && await ev("document.querySelectorAll('#hStats .stat').length === 3 && document.querySelectorAll('#sGrid .tile:not(.clone)').length === 15 && document.querySelectorAll('#sGrid .tile:not(.clone) video[poster]').length === 8 && document.querySelectorAll('#sGrid .row').length === 2 && document.querySelectorAll('#stGrid .step').length === 3 && document.querySelectorAll('#fGrid .card').length === 6 && document.querySelectorAll('#pGrid .plan').length === 7 && document.querySelectorAll('#qList details').length === 6 && document.querySelectorAll('#ctGrid .card').length === 3"), homeText.slice(0, 300));
   ok("home page: no model names except the one counted on the packs, no model count, no model section — not even hidden in the page source", !/studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b/i.test(await ev("document.documentElement.outerHTML")), (await ev("document.documentElement.outerHTML")).match(/.{40}(studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b).{40}/i)?.[0]);
   ok("home page: no provider names or costs", !/kie|muse|redpanda|creditsConsumed|unitCosts|minRates/i.test(await ev("document.documentElement.outerHTML")));
   ok("home page: sections fade in as you scroll", await ev("document.querySelector('.hero h1').classList.contains('in')"));
-  ok("home page buttons go to the sign-in page", await ev("[...document.querySelectorAll('[data-cta]')].every((a) => a.getAttribute('href') === '/app')"));
+  ok("home page buttons go to create-account", await ev("[...document.querySelectorAll('[data-cta]')].every((a) => a.getAttribute('href') === '/app?signup=1')"));
   { const p = (await ev("document.getElementById('pGrid').textContent")).replace(/\s+/g, " "); ok("packs: every pack lists its Seedance 2.5 videos of 10, 20 and 30 seconds ($4.99 = 27 / 13 / 9, $299.99 = 1,800 / 900 / 600)", /Seedance 2\.5 videos/.test(p) && /27 videos of 10 seconds[\s\S]*13 videos of 20 seconds[\s\S]*9 videos of 30 seconds/.test(p) && /1,800 videos of 10 seconds[\s\S]*900 videos of 20 seconds[\s\S]*600 videos of 30 seconds/.test(p) && await ev("document.querySelectorAll('#pGrid .vids li').length === 21"), p.slice(0, 400)); }
   ok("the big sentence lights up word by word as you scroll", await ev("(async () => { const s = document.getElementById('statement'); s.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise((r) => setTimeout(r, 700)); return document.querySelectorAll('#statement span.lit').length > 3; })()"));
   ok("contact boxes say Coming soon until the owner fills them", (await txt("#ctGrid")).match(/Coming soon/g)?.length === 3);
@@ -99,6 +99,26 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await shot("home-phone.png"); await size(1440, 900);
   await send("Page.navigate", { url: B + "/admin/#/home" }); await until(() => ev("!!document.getElementById('homeOriginal')")); await click("#homeOriginal"); await click("#saveHome");
   await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.home.title === "Create cinematic AI videos"); ok("Reset to defaults puts the starting texts back", true);
+  // ── sign-up from a pack on the home page, signed out
+  { const h = await (await fetch(B + "/app")).text(); ok("signed out: the page itself starts on the sign-in box (no flash of the studio)", /data-auth="out"/.test(h) && /<div class="auth" id="auth">/.test(h)); }
+  { const h = await (await fetch(B + "/")).text(); const rb = await (await fetch(B + "/robots.txt")).text(), sm = await (await fetch(B + "/sitemap.xml")).text(), og = await fetch(B + "/og.png");
+    ok("SEO: canonical, link preview (og/twitter) with image, robots.txt and sitemap", /rel="canonical" href="https:\/\/graphicoailabs\.com\/"/.test(h) && /og:image" content="https:\/\/graphicoailabs\.com\/og\.png"/.test(h) && /twitter:card/.test(h) && /Disallow: \/app/.test(rb) && /<loc>https:\/\/graphicoailabs\.com\/<\/loc>/.test(sm) && og.ok && og.headers.get("content-type") === "image/png"); }
+  await send("Network.clearBrowserCookies");
+  await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#pGrid .plan').length > 0"));
+  ok("pack buttons open sign-up and carry the pack", await ev("document.querySelector('#pGrid .plan .btn').getAttribute('href') === '/app?signup=1&pack=Starter' && [...document.querySelectorAll('[data-cta]')].every((a) => a.getAttribute('href') === '/app?signup=1')"));
+  await ev("document.querySelector('#pGrid .plan .btn').click()"); await until(() => ev("location.pathname === '/app' && !document.getElementById('auth').hidden")); await sleep(500);
+  ok("sign-up opens with the picked pack shown", await ev("document.getElementById('authForm').dataset.mode === 'up'") && /Starter/.test(await txt("#authPack")) && /\$4\.99/.test(await txt("#authPack")));
+  ok("signed out: no request for videos was made (no 401)", await ev("!performance.getEntriesByType('resource').some((r) => /\\/api\\/(videos|me)/.test(r.name))"));
+  await type("#authName", "Sam"); await type("#authEmail", "sam@t.co"); await type("#authPass", "weakpass"); await click(".auth-btn"); await sleep(300);
+  ok("weak password: refused with a clear message; the checklist ticks what is met", /uppercase/.test(await txt("#authErr")) && await ev("document.querySelector('[data-rule=len]').classList.contains('ok') && document.querySelector('[data-rule=low]').classList.contains('ok') && !document.querySelector('[data-rule=up]').classList.contains('ok')"));
+  { const r = await fetch(B + "/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "X", email: "x@t.co", password: "weakpass" }) }); ok("the server refuses a weak password too", r.status === 400); }
+  await click("#pwEye"); ok("the eye shows the password", await ev("document.getElementById('authPass').type === 'text'")); await click("#pwEye");
+  await type("#authPass", "Strong123"); await click(".auth-btn"); await until(() => ev("document.getElementById('auth').hidden && document.documentElement.dataset.auth === 'in'"));
+  await until(() => ev("!document.getElementById('noCredit').hidden"));
+  ok("new account is signed in; with no credits it says so, with the picked pack and a way to see packs", /Add credits/.test(await txt("#noCredit")) && /Starter/.test(await txt("#noCredit")) && await ev("!!document.querySelector('#noCredit a[href=\"/?home#pricing\"]')"));
+  { const r = await fetch(B + "/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Sam", email: "SAM@t.co", password: "Strong123" }) }); ok("the same email can't make a second account", r.status === 409); }
+  { const u = (await req("a", "GET", "/api/admin/snapshot")).d.users.find((x) => x.email === "sam@t.co"); ok("the new customer is in admin with no credits", !!u); }
+  await shot("signup-done.png");
   ok("no page errors", !errs.length, errs);
   console.log(bad ? bad + " FAILED" : "all browser tests passed"); stop(bad ? 1 : 0);
 })().catch((e) => { console.error("TEST ERROR", e.message, "\n", log.slice(-1000)); stop(1); });

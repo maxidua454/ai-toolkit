@@ -43,7 +43,7 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await send("Runtime.enable"); await send("Page.enable");
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const f = window.fetch; let h = 2; window.__drop = 0; window.fetch = async (u, o) => { if (String(u).endsWith('/videos') && !o?.method && h-- > 0) throw new TypeError('Failed to fetch'); const r = await f(u, o); if (o?.method === 'POST' && String(u).endsWith('/videos') && window.__drop-- > 0) throw new TypeError('Failed to fetch'); return r; }; })()` });
   await send("Page.navigate", { url: B + "/app" });
-  await until(() => ev(`!document.getElementById('auth').hidden`));
+  await until(() => ev(`!document.getElementById('auth').hidden && document.getElementById('authForm').dataset.ready`));
   ok("server slow to wake: page retries", true);
   await ev(`document.getElementById('authEmail').value='b@t.co';document.getElementById('authPass').value='secret1';document.querySelector('.auth-btn').click()`);
   await until(() => ev(`document.getElementById('balanceValue').textContent === '100 credits'`));

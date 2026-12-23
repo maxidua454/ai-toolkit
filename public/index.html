@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Studio · AI Video & Images</title>
 <meta name="description" content="Create cinematic AI videos with sound in minutes.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08080a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/topbar.css">
@@ -16,15 +19,14 @@
 <link rel="stylesheet" href="css/windows.css">
 <link rel="stylesheet" href="css/responsive.css">
 <link rel="stylesheet" href="css/models.css">
+<link rel="stylesheet" href="css/auth.css">
 </head>
 <body>
 
 <!-- ───────────── Top bar ───────────── -->
 <header class="topbar">
   <a class="brand" href="#" aria-label="Home">
-    <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 4.5v15l14-7.5z" fill="currentColor"/></svg>
-    </span>
+    <span class="brand-mark" aria-hidden="true"><svg viewBox="370 190 515 575" width="21" height="21"><path d="M630 200L790 290L678 358L637 334L500 414V545L382 615V352Z M668 420H870V608L623 755L426 650L541 574L629 622L752 546V500H560V492Z" fill="#2600b0" fill-rule="evenodd"/></svg></span>
     <span class="brand-name">Studio</span>
   </a>
 
@@ -55,6 +57,7 @@
 
 <!-- ───────────── Gallery ───────────── -->
 <main class="gallery-wrap" id="galleryWrap">
+  <div class="nocredit" id="noCredit" hidden></div>
   <section class="empty" id="emptyState" hidden>
     <div class="empty-glow" aria-hidden="true"></div>
     <h1><span id="siteHeadline"></span> <span class="grad" id="siteHeadlineColor"></span></h1>
@@ -183,18 +186,65 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<!-- Sign in (real mode) -->
+<!-- Sign in / create account. The server shows this straight away when nobody is signed in. -->
 <div class="auth" id="auth" hidden>
-  <form class="auth-box" id="authForm" autocomplete="on">
-    <span class="brand-mark auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 4.5v15l14-7.5z" fill="currentColor"/></svg></span>
-    <h2 id="siteSignTitle"></h2>
-    <p id="siteSignText"></p>
-    <label class="auth-field"><span>Email</span><input type="email" id="authEmail" name="email" autocomplete="username" required></label>
-    <label class="auth-field"><span>Password</span><input type="password" id="authPass" name="password" autocomplete="current-password" required></label>
-    <div class="auth-err" id="authErr"></div>
-    <button class="generate auth-btn" type="submit"><span class="generate-label" id="siteSignButton"></span></button>
-    <p class="auth-help" data-contact hidden></p>
-  </form>
+  <!-- left: a soft panel with rotating messages and floating samples (hidden on phones) -->
+  <aside class="auth-art" aria-hidden="true">
+    <div class="art-word" id="artWord">CREATE</div>
+    <div class="art-stage">
+      <div class="art-orbit"></div>
+      <figure class="art-card c1"><img alt="" src="https://media.graphicoailabs.com/showcase/01-fur-jacket.jpg"></figure>
+      <figure class="art-card c2"><img alt="" src="https://media.graphicoailabs.com/showcase/img-06.jpg"></figure>
+      <figure class="art-card c3"><img alt="" src="https://media.graphicoailabs.com/showcase/09-garden-dress.jpg"></figure>
+      <span class="art-chip k1"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 5v14l11-7z" fill="currentColor"/></svg>Video with sound</span>
+      <span class="art-chip k2"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>Ready in minutes</span>
+    </div>
+    <div class="art-copy">
+      <h2 id="artTitle">AI videos,<br>images &amp; ads</h2>
+      <p id="artText">Describe a scene and get a finished video with sound, or a stunning image in seconds.</p>
+    </div>
+    <div class="art-foot">
+      <div class="art-dots" id="artDots"></div>
+      <button type="button" class="art-pause" id="artPause" aria-label="Pause"><svg class="i-pause" viewBox="0 0 24 24" width="14" height="14"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 24 24" width="14" height="14"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+    </div>
+  </aside>
+
+  <!-- right: the form -->
+  <section class="auth-side">
+    <form class="auth-box" id="authForm" autocomplete="on" data-mode="in" novalidate onsubmit="return false">
+      <a class="auth-brand" href="/?home">
+        <span class="auth-logo" aria-hidden="true"><svg viewBox="370 190 515 575" width="26" height="26"><path d="M630 200L790 290L678 358L637 334L500 414V545L382 615V352Z M668 420H870V608L623 755L426 650L541 574L629 622L752 546V500H560V492Z" fill="#fff"/></svg></span>
+        <span class="brand-name auth-brand-name">Graphico AI Labs</span>
+      </a>
+      <div class="auth-head">
+        <h1 id="siteSignTitle"></h1>
+        <p id="siteSignText"></p>
+      </div>
+      <div class="auth-pack" id="authPack" hidden></div>
+      <div class="auth-names">
+        <label class="af"><span>First name</span><input type="text" id="authName" name="given-name" autocomplete="given-name" maxlength="40" placeholder="First"></label>
+        <label class="af"><span>Last name <em>(optional)</em></span><input type="text" id="authLast" name="family-name" autocomplete="family-name" maxlength="40" placeholder="Last"></label>
+      </div>
+      <label class="af"><span>Email</span>
+        <span class="af-in"><svg class="af-ico" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5zm2.2-.5 6.8 5 6.8-5z"/></svg>
+        <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="name@example.com" required></span></label>
+      <label class="af"><span>Password</span>
+        <span class="af-in"><svg class="af-ico" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 10V8a5 5 0 0 1 10 0v2h.5A1.5 1.5 0 0 1 19 11.5v8A1.5 1.5 0 0 1 17.5 21h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>
+        <input type="password" id="authPass" name="password" autocomplete="current-password" placeholder="Your password" required>
+        <button type="button" class="pw-eye" id="pwEye" aria-label="Show password" aria-pressed="false">
+          <svg class="eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="eye-shut" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+        </button></span></label>
+      <ul class="pw-rules" id="pwRules">
+        <li data-rule="len">8+ characters</li><li data-rule="up">Uppercase</li><li data-rule="low">Lowercase</li><li data-rule="num">Number</li>
+      </ul>
+      <div class="auth-err" id="authErr" role="alert"></div>
+      <button class="auth-btn" type="submit"><span id="siteSignButton"></span></button>
+      <p class="auth-switch"><span id="authSwitchText">New here?</span> <button type="button" id="authSwitch">Create an account</button></p>
+      <p class="auth-help" data-contact hidden></p>
+    </form>
+    <footer class="auth-foot"><a href="/?home">← Back to home</a><span>© <span id="authYear"></span> <span class="brand-name">Graphico AI Labs</span></span></footer>
+  </section>
 </div>
 
 <!-- Account menu -->

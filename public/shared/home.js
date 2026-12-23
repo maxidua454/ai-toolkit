@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 (function (root, make) { if (typeof module === "object") module.exports = make(); else root.StudioHome = make(); })(this, () => {
   // Bump when the starting texts change a lot: older saved pages then start from the new texts.
-  const VERSION = 3;
+  const VERSION = 4;
   const DEFAULT_HOME = {
     v: VERSION,
     badge: "Seedance 2.5 is here: cinematic video with sound",
@@ -23,14 +23,23 @@
     ],
     statement: "Cameras, crews, editing, music and voice-overs. One video used to need all of that. Now it needs one sentence.",
     showcaseTitle: "Made with Graphico AI Labs",
-    showcaseText: "A few things you can make. Every one started as a sentence.",
+    showcaseText: "Real ads and lookbooks. Every one started as a sentence.",
     showcase: [
-      { url: "", caption: "Golden hour drone shot over a misty mountain lake" },
-      { url: "", caption: "A street chef flips noodles in a busy night market" },
-      { url: "", caption: "Product shot: a perfume bottle on black marble" },
-      { url: "", caption: "A woman in a red dress walks through a rainy neon street" },
-      { url: "", caption: "Portrait photo with soft studio light" },
-      { url: "", caption: "A paper boat floats down a stream in a sunny park" },
+      { url: "https://media.graphicoailabs.com/showcase/01-fur-jacket.mp4", poster: "https://media.graphicoailabs.com/showcase/01-fur-jacket.jpg", caption: "Faux fur jacket try-on" },
+      { url: "https://media.graphicoailabs.com/showcase/02-leopard-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/02-leopard-dress.jpg", caption: "Leopard slip dress reveal" },
+      { url: "https://media.graphicoailabs.com/showcase/04-floral-dress.mp4?v=2", poster: "https://media.graphicoailabs.com/showcase/04-floral-dress.jpg", caption: "Floral mini dress lookbook" },
+      { url: "https://media.graphicoailabs.com/showcase/05-green-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/05-green-dress.jpg", caption: "Green floral dress, studio shoot" },
+      { url: "https://media.graphicoailabs.com/showcase/06-green-dress-spin.mp4", poster: "https://media.graphicoailabs.com/showcase/06-green-dress-spin.jpg", caption: "Green dress, playful spin" },
+      { url: "https://media.graphicoailabs.com/showcase/07-claw-machine-ad.mp4?v=2", poster: "https://media.graphicoailabs.com/showcase/07-claw-machine-ad.jpg", caption: "Claw-machine fashion ad" },
+      { url: "https://media.graphicoailabs.com/showcase/08-carousel-ad.mp4", poster: "https://media.graphicoailabs.com/showcase/08-carousel-ad.jpg", caption: "Dreamy carousel dress ad" },
+      { url: "https://media.graphicoailabs.com/showcase/09-garden-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/09-garden-dress.jpg", caption: "Garden-to-closet dress ad" },
+      { url: "https://media.graphicoailabs.com/showcase/img-01.jpg", poster: "", caption: "Doll and mirror dress ad" },
+      { url: "https://media.graphicoailabs.com/showcase/img-02.jpg", poster: "", caption: "Monsters applaud the dress" },
+      { url: "https://media.graphicoailabs.com/showcase/img-03.jpg", poster: "", caption: "Mirror heart dress ad" },
+      { url: "https://media.graphicoailabs.com/showcase/img-04.jpg", poster: "", caption: "Doll in a red dress ad" },
+      { url: "https://media.graphicoailabs.com/showcase/img-05.jpg", poster: "", caption: "Dinner party ad in Spanish" },
+      { url: "https://media.graphicoailabs.com/showcase/img-06.jpg", poster: "", caption: "The dress that hugs you" },
+      { url: "https://media.graphicoailabs.com/showcase/img-07.jpg", poster: "", caption: "Puppet and dating app ad" },
     ],
     stepsTitle: "Idea to video. Three steps.",
     steps: [
@@ -88,8 +97,8 @@
       ["subtitle", "Text under the title", { long: true }], ["ctaPrimary", "Main button"], ["ctaSecondary", "Second button", { help: "Scrolls to the prices. Empty = hidden" }],
       ["ctaLink", "Where the main button goes", { help: "Empty = the sign-in page. Or a WhatsApp / https:// / mailto: link", wide: true }],
     ], list: { key: "stats", count: 3, label: "Number", fields: [["value", "Big text"], ["label", "Small text"]] } },
-    { title: "Showcase", text: "Sample videos and images. Paste an https:// link to an .mp4 video or an image; empty = a coloured placeholder", fields: [["showcaseTitle", "Title"], ["showcaseText", "Text", { long: true }]],
-      list: { key: "showcase", count: 9, label: "Sample", fields: [["url", "Video or image link"], ["caption", "Caption"]] } },
+    { title: "Showcase", text: "Sample videos and images. Paste an https:// link to an .mp4 video or an image. Videos slide in the first row, images in the second", fields: [["showcaseTitle", "Title"], ["showcaseText", "Text", { long: true }]],
+      list: { key: "showcase", count: 24, label: "Sample", fields: [["url", "Video or image link"], ["poster", "Cover image for a video", { help: "Optional: shown while the video loads" }], ["caption", "Caption"]] } },
     { title: "How it works", text: "", fields: [["stepsTitle", "Title"]], list: { key: "steps", count: 4, label: "Step", fields: [["title", "Title"], ["text", "Text", { long: true }]] } },
     { title: "Features", text: "", fields: [["featuresTitle", "Title"]], list: { key: "features", count: 9, label: "Feature", fields: [["title", "Title"], ["text", "Text", { long: true }]] } },
     { title: "Pricing", text: "Your credit packs. Each pack shows how many videos its credits make (credits ÷ credits per second ÷ length)", fields: [
@@ -107,7 +116,7 @@
   const text = (x) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, MAX);
   // Links on the page must be real web links, never "javascript:" (that would let a pasted link run code).
   const safeUrl = (x) => { const u = text(x); return /^(https?:\/\/|mailto:|tel:|\/)/i.test(u) || u === "" ? u : "https://" + u.replace(/^[a-z]+:/i, ""); };
-  const LINKS = new Set(["ctaLink", "url"]);
+  const LINKS = new Set(["ctaLink", "url", "poster"]);
   const clean1 = (k, v) => (LINKS.has(k) ? safeUrl(v) : text(v));
   // "1,200 credits" → 1200
   const num = (x) => { const n = Number(String(x ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };

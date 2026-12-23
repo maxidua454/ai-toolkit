@@ -10,11 +10,19 @@ const { fullHome } = require("../../public/shared/home");
 const html = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8");
 const landing = fs.readFileSync(path.join(PUBLIC, "home.html"), "utf8");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-async function homePage() {
+// The site's public address, for search engines and link previews (WhatsApp, Facebook, X…)
+const SITE_URL = (process.env.SITE_URL || "https://graphicoailabs.com").replace(/\/+$/, "");
+
+// signedIn decides what shows first: the sign-in box or the studio, so neither flashes and a signed-out
+// page never asks for videos it may not see. The server still checks every request on its own.
+async function homePage(signedIn = false) {
   const s = await settings().catch(() => ({ site: DEFAULT_SITE, catalog: DEFAULT_CATALOG, defaultModel: "studio" })), { site } = s;
-  const data = JSON.stringify({ site, catalog: s.catalog, defaultModel: s.defaultModel }).replace(/</g, "\\u003c");
-  return html
-    .replace('<html lang="en">', () => `<html lang="en" data-theme="${esc(site.theme)}">`)
+  // the packs from the home page, so a pack picked there is still shown at sign-up
+  const plans = (fullHome(s.home).plans || []).filter((x) => x.name).map(({ name, price, credits }) => ({ name, price, credits }));
+  const data = JSON.stringify({ site, catalog: s.catalog, defaultModel: s.defaultModel, plans, signedIn }).replace(/</g, "\\u003c");
+  const page = signedIn ? html : html.replace('<div class="auth" id="auth" hidden>', '<div class="auth" id="auth">');
+  return page
+    .replace('<html lang="en">', () => `<html lang="en" data-theme="${esc(site.theme)}" data-auth="${signedIn ? "in" : "out"}">`)
     .replace(/<title>.*?<\/title>/, () => `<title>${esc([site.name, site.tagline].filter(Boolean).join(" · "))}</title>`)
     .replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + esc(site.intro))
     .replace(/(<span class="brand-name">)[^<]*/, (_, a) => a + esc(site.name))
@@ -25,12 +33,23 @@ async function homePage() {
 async function landingPage() {
   const s = await settings().catch(() => ({ site: DEFAULT_SITE })), { site } = s, home = fullHome(s.home);
   const data = JSON.stringify({ site: { name: site.name, notice: site.notice, contact: site.contact }, home }).replace(/</g, "\\u003c");
+  const title = [site.name, site.tagline].filter(Boolean).join(" · "), desc = home.subtitle || site.intro || "";
+  const seo = [
+    `<link rel="canonical" href="${SITE_URL}/">`,
+    `<meta property="og:type" content="website">`, `<meta property="og:site_name" content="${esc(site.name)}">`,
+    `<meta property="og:url" content="${SITE_URL}/">`, `<meta property="og:title" content="${esc(title)}">`,
+    `<meta property="og:description" content="${esc(desc)}">`, `<meta property="og:image" content="${SITE_URL}/og.png">`,
+    `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
+    `<meta name="twitter:card" content="summary_large_image">`, `<meta name="twitter:title" content="${esc(title)}">`,
+    `<meta name="twitter:description" content="${esc(desc)}">`, `<meta name="twitter:image" content="${SITE_URL}/og.png">`,
+  ].join("\n");
   return landing
     .replace('<html lang="en">', () => `<html lang="en" data-theme="${esc(site.theme)}">`)
-    .replace(/<title>.*?<\/title>/, () => `<title>${esc([site.name, site.tagline].filter(Boolean).join(" · "))}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + esc(home.subtitle))
+    .replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + esc(desc))
+    .replace("</head>", () => seo + "\n</head>")
     .replace(/(<span class="brand-name">)[^<]*/, (_, a) => a + esc(site.name))
     .replace('<script src="/shared/home.js">', () => `<script>window.HOME_START = ${data};</script>\n<script src="/shared/home.js">`);
 }
 
-module.exports = { homePage, landingPage };
+module.exports = { homePage, landingPage, SITE_URL };

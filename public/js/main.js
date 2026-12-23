@@ -34,8 +34,8 @@ async function loadAll() {
   try {
     state.videos = await state.api.list();
   } catch (err) {
-    console.error("Could not load videos:", err);
     if (err.status === 401) return showAuth();
+    console.error("Could not load videos:", err);
     toast("Couldn't load your work", "err");
   }
   renderGallery();
@@ -66,7 +66,9 @@ async function init() {
   syncPrompt();
   renderRefs();
 
-  await loadAll();
+  // Nobody signed in: the server already shows the sign-in box; ask for nothing until they sign in
+  if (document.documentElement.dataset.auth === "out") showAuth();
+  else await loadAll();
   // Safety net if the live line drops: look once a minute, and open the line again
   setInterval(() => { if (state.me && !document.hidden) { refreshMe(); listen(); } }, 60000);
 }

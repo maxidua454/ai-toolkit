@@ -17,7 +17,8 @@
   const CHECK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   // Main buttons: the owner's link (WhatsApp, email…) or the sign-in page
-  const link = H.ctaLink || "/app", external = /^(https?:|mailto:|tel:)/i.test(link) && !link.startsWith(location.origin);
+  // no owner link: the main buttons open "create account", each pack button also remembers its pack
+  const link = H.ctaLink || "/app?signup=1", external = /^(https?:|mailto:|tel:)/i.test(link) && !link.startsWith(location.origin);
   const target = external ? ' target="_blank" rel="noopener"' : "";
   $$("[data-cta]").forEach((a) => { a.href = link; if (external) { a.target = "_blank"; a.rel = "noopener"; } a.textContent = H.ctaPrimary || "Start creating"; });
   $$("[data-cta-plain]").forEach((a) => { a.href = link; });
@@ -39,10 +40,12 @@
   // ── showcase: two rows that drift in opposite directions (copies are only for the loop)
   put("#sTitle", H.showcaseTitle); put("#sText", H.showcaseText);
   const isVideo = (u) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u);
-  const media = (u) => !u ? `<div class="ph"></div>` : isVideo(u) ? `<video src="${esc(u)}" muted loop playsinline preload="metadata"></video>` : `<img src="${esc(u)}" alt="" loading="lazy">`;
+  const media = (s) => !s.url ? `<div class="ph"></div>` : isVideo(s.url) ? `<video src="${esc(s.url)}"${s.poster ? ` poster="${esc(s.poster)}"` : ""} muted loop playsinline preload="none"></video>` : `<img src="${esc(s.url)}" alt="${esc(s.caption || "")}" loading="lazy">`;
   const shots = (H.showcase || []).filter(has);
-  const tile = (s, i, clone) => `<figure class="tile${clone ? " clone" : ""}" style="--h:${((i * 37) % 80) - 40}deg"${clone ? ' aria-hidden="true"' : ""}>${media(s.url)}${s.caption ? `<figcaption>${esc(s.caption)}</figcaption>` : ""}</figure>`;
-  const half = Math.ceil(shots.length / 2), rowA = shots.slice(0, half), rowB = shots.slice(half);
+  const tile = (s, i, clone) => `<figure class="tile${clone ? " clone" : ""}" style="--h:${((i * 37) % 80) - 40}deg"${clone ? ' aria-hidden="true"' : ""}>${media(s)}${s.caption ? `<figcaption>${esc(s.caption)}</figcaption>` : ""}</figure>`;
+  // videos slide in the first row, pictures in the second (one row if there is only one kind)
+  const vids = shots.filter((s) => !s.url || isVideo(s.url)), pics = shots.filter((s) => s.url && !isVideo(s.url));
+  const [rowA, rowB] = vids.length && pics.length ? [vids, pics] : [shots, []], half = rowA.length;
   const row = (list, off, dir) => !list.length ? "" : `<div class="row ${dir}"><div class="row-track">${list.map((s, i) => tile(s, i + off)).join("")}${[1, 2].map(() => list.map((s, i) => tile(s, i + off, true)).join("")).join("")}</div></div>`;
   $("#sGrid").innerHTML = row(rowA, 0, "left") + row(rowB, half, "right");
   $("#showcase").hidden = !shots.length;
@@ -86,7 +89,7 @@
         <ul>${LENGTHS.map((s) => `<li>${CHECK}<b>${fmt(count(p, s))}</b> videos of ${s} seconds</li>`).join("")}</ul>
       </div>` : ""}
       <ul class="perks"><li>${CHECK}Valid for 30 days</li><li>${CHECK}Videos and images</li><li>${CHECK}Failed ones refunded</li></ul>
-      <a class="btn ${i === hot ? "dark" : "light"}" href="${esc(link)}"${target}>Get ${esc(p.name)}</a></article>`).join("");
+      <a class="btn ${i === hot ? "dark" : "light"}" href="${esc(H.ctaLink ? link : `/app?signup=1&pack=${encodeURIComponent(p.name)}`)}"${target}>Get ${esc(p.name)}</a></article>`).join("");
   $("#pricing").hidden = !plans.length;
 
   // ── faq (one open at a time)
@@ -162,8 +165,7 @@
   }, { passive: true });
 
   // ── the preview demo: type a prompt → Generate → render → the video lands, credits go down
-  const PROMPTS = (H.showcase || []).map((s) => s.caption).filter(Boolean);
-  if (!PROMPTS.length) PROMPTS.push("Golden hour drone shot over a misty mountain lake");
+  const PROMPTS = ["Golden hour drone shot over a misty mountain lake", "A model spins in a green floral dress, soft studio light", "Product shot: a perfume bottle on black marble, slow push in"];
   const tEl = $("#demoText"), stEl = $("#demoState"), pctEl = $("#demoPct"), demo = $("#demo"), go = $("#demoGo"), cr = $("#demoCredits"), meter = $("#demoMeter");
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let k = 0, credits = 1200;

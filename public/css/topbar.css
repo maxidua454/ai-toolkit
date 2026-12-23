@@ -12,10 +12,9 @@
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; font-size: 15px; }
 .brand-mark {
   width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
-  background: var(--grad); color: #fff;
-  box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--g2) 60%, transparent);
+  background: #fff;
+  box-shadow: 0 6px 20px -8px rgba(255,255,255,.3);
 }
-.brand-mark svg { margin-left: 2px; }
 
 .tabs { display: flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; }
 .tab {

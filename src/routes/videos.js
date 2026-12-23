@@ -27,7 +27,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   if (!kie.configured()) throw httpErr(503, "Video service is not configured");
   const b = req.body || {};
   const period = await store.getPeriod(req.user.id);
-  if (!period) throw httpErr(402, "You have no credits yet. Ask your admin to add some");
+  if (!period) throw httpErr(402, "You have no credits yet. Pick a pack to start creating");
   const M = MODELS[Object.hasOwn(MODELS, String(b.model)) ? b.model : "studio"];
   if (b.model && b.model !== M.id) throw httpErr(400, "Unknown model");
   if (s.modelsOff.includes(M.id)) throw httpErr(403, `${M.name} is switched off right now`);

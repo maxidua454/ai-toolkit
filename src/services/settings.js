@@ -13,6 +13,8 @@ function complete(saved) {
   s.modelsOff = (s.modelsOff || []).map((id) => OLD_IDS[id] || id);
   if (s.packageDays != null && s.packageUnit == null) { s.packageAmount = s.packageDays; s.packageUnit = "days"; }
   delete s.packageDays;
+  // retail customers have no admin to ask: older saved wording is swapped for the new one
+  if (s.site?.noCreditsText === "No credits left. Ask your admin to add more.") s.site.noCreditsText = "No credits left. Pick a pack to keep creating.";
   s.site = fullSite(s.site); s.catalog = fullCatalog(s.catalog); s.home = fullHome(s.home);
   return s;
 }

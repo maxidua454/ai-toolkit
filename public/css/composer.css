@@ -193,3 +193,7 @@ input[type=range]:disabled { opacity: .35; }
 
 .icon-btn { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); transition: background .2s var(--ease), color .2s var(--ease); }
 .icon-btn:hover { background: var(--surface-3); color: var(--text); }
+
+/* The wider page font needs a little more room: keep every control on one line on computers */
+.composer { width: min(960px, calc(100vw - 32px)); }
+.ctrl { padding: 0 10px; gap: 6px; letter-spacing: -.005em; }
