@@ -3,6 +3,7 @@ const store = require("../storage");
 const { cookie } = require("../lib/http");
 const { readToken } = require("../lib/security");
 const { adminVersion } = require("../services/access");
+const { seen } = require("../services/analytics");
 
 async function requireUser(req, res, next) {
   const p = readToken(cookie(req, "studio_user"));
@@ -10,7 +11,7 @@ async function requireUser(req, res, next) {
   const u = await store.getUser(p.u).catch(() => null);
   if (!u || u.status === "removed") return res.status(401).json({ error: "Please sign in" });
   if (u.sessionVersion && p.v !== u.sessionVersion) return res.status(401).json({ error: "Please sign in again" });
-  req.user = u; next();
+  req.user = u; seen(u.id); next();
 }
 async function requireAdmin(req, res, next) {
   const p = readToken(cookie(req, "studio_admin"));

@@ -9,6 +9,7 @@ import { homeForm, readHome } from "./pages/home.js";
 import { modelsForm, readModels, updateMargin } from "./pages/models.js";
 import { closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog } from "./ui/dialogs.js";
 import { rerender } from "./router.js";
+import { reloadAnalytics } from "./pages/analytics.js";
 
 async function save(changes, done) {
   try { state.data = await state.api.saveSettings(changes); } catch (err) { return toast(err.message, "err"); }
@@ -34,6 +35,7 @@ document.addEventListener("click", async (e) => {
     if (which === "vrange") { state.vf.range = v; $$("button", seg.parentElement).forEach((b) => b.classList.toggle("is-on", b === seg)); updateVideoTable(); }
     if (which === "ustatus") { state.uf.status = v; $$("button", seg.parentElement).forEach((b) => b.classList.toggle("is-on", b === seg)); $("#uTable").innerHTML = usersTable(filteredUsers()); }
     if (which === "atype") { state.af.type = v; rerender(); }
+    if (which === "anrange") { state.an.days = Number(v); state.an.error = null; rerender(); }
     return;
   }
   const wk = e.target.closest("[data-week]"); if (wk) { e.stopPropagation(); return weekDialog(wk.dataset.week); }
@@ -79,7 +81,7 @@ document.addEventListener("click", async (e) => {
   const ou = e.target.closest("[data-open-user]"); if (ou) return showUser(ou.dataset.openUser);
   const uv = e.target.closest("[data-user-videos]");
   if (uv) { state.vf = { range: "all", status: "all", user: uv.dataset.userVideos, q: "" }; location.hash = "#/videos"; return; }
-  const vrow = e.target.closest("tr[data-video]"); if (vrow) return showVideo(vrow.dataset.video);
+  const vrow = e.target.closest("tr[data-video], .prompt-item[data-video]"); if (vrow) return showVideo(vrow.dataset.video);
   const urow = e.target.closest("tr[data-user]"); if (urow) return showUser(urow.dataset.user);
   const id = e.target.closest("button")?.id;
   if (id === "addUser") addUserDialog();
@@ -94,6 +96,7 @@ document.addEventListener("click", async (e) => {
   if (id === "saveModels") save(readModels(), "Changes published");
   if (id === "refreshBal" || id === "refreshBal2") { state.data = await state.api.refreshBalance(); toast("Balance refreshed from BeatAPI", "ok"); rerender(); }
   if (id === "exportCsv") exportCsv();
+  if (id === "anRefresh") reloadAnalytics();
   if (id === "saveSettings") {
     const s = { leadDays: Math.max(0, parseInt($("#setLead").value, 10) || 0), paused: $("#setPaused").checked, lowBalanceAlert: Math.max(0, parseInt($("#setLow").value, 10) || 0), keepMinutes: Math.max(5, parseInt($("#setKeep").value, 10) || 60), autoRetries: Math.min(5, Math.max(0, parseInt($("#setRetries").value, 10) || 0)) };
     Object.assign(s, { packageCredits: parseInt($("#setPkgCredits").value, 10), packageAmount: parseInt($("#setPkgAmount").value, 10), packageUnit: $("#setPkgUnit").value, packageUsd: parseFloat($("#setPkgUsd").value) || 0 });

@@ -171,6 +171,9 @@
     $$(".reveal").forEach((el) => io.observe(el));
     const vo = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.2 });
     $$(".tile video").forEach((v) => vo.observe(v));
+    // tells the owner's Analytics page that the prices were seen (once per page)
+    const po = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { po.disconnect(); navigator.sendBeacon?.("/api/t?e=pricing"); } }, { threshold: 0.3 });
+    if ($("#pricing") && !$("#pricing").hidden) po.observe($("#pricing"));
   } else $$(".reveal").forEach((el) => el.classList.add("in"));
 
   // a soft light that follows the mouse over cards and packs

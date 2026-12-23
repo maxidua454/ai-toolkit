@@ -14,6 +14,10 @@ function memCmd([c, k, ...a]) {
     case "HGET": return mem.hash.get(k)?.get(a[0]) ?? null;
     case "HDEL": return mem.hash.get(k)?.delete(a[0]) ? 1 : 0;
     case "HGETALL": return [...(mem.hash.get(k) || new Map())].flat();
+    case "HINCRBY": { const h = memMap(mem.hash, k), v = (Number(h.get(a[0])) || 0) + Number(a[1]); h.set(a[0], String(v)); return v; }
+    case "EXPIRE": return 1; // tests are short: nothing ends
+    case "PFADD": { const s = memMap(mem.set, k), had = a.every((x) => s.has(x)); a.forEach((x) => s.set(x, 1)); return had ? 0 : 1; }
+    case "PFCOUNT": return new Set([k, ...a].flatMap((key) => [...(mem.set.get(key) || new Map()).keys()])).size;
     case "ZADD": { const z = memMap(mem.zset, k); z.set(a[1], Number(a[0])); return 1; }
     case "ZREM": return mem.zset.get(k)?.delete(a[0]) ? 1 : 0;
     case "ZREVRANGE": { const z = [...(mem.zset.get(k) || new Map())].sort((x, y) => y[1] - x[1]).map((x) => x[0]); return z.slice(Number(a[0]), Number(a[1]) === -1 ? undefined : Number(a[1]) + 1); }

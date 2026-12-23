@@ -1,5 +1,5 @@
 // Side panel with one video or one user.
-import { D, fmtWhen, serverNow, C, DAY, API_PER_CREDIT, modelOf, isImage, hasCredits, $, esc, now, isActive, n0, money, fmtDT, fmtDate, fmtTime, fmtDur, ICONS } from "../core/format.js";
+import { D, fmtWhen, serverNow, C, DAY, API_PER_CREDIT, MODELS, ago, modelOf, isImage, hasCredits, $, esc, now, isActive, n0, money, fmtDT, fmtDate, fmtTime, fmtDur, ICONS } from "../core/format.js";
 import { state, stats, userStats, removedName } from "../core/state.js";
 import { statusBadge, userCell, endAt, tile } from "./parts.js";
 
@@ -70,11 +70,44 @@ function showVideo(id) {
       <button class="btn ghost" data-copy="${esc(v.taskId || v.id)}">Copy task ID</button>
     </div>`);
 }
+// The full profile: every prompt, tools used, purchases and sign-ins (loaded from the server, kept a minute)
+const profiles = new Map();
+function profileHTML(u, p) {
+  const tools = {}; for (const v of p.videos) (tools[v.model] ||= { n: 0, failed: 0, credits: 0 }), tools[v.model].n++, v.status === "failed" ? tools[v.model].failed++ : (tools[v.model].credits += v.credits);
+  const toolList = Object.entries(tools).sort((a, b) => b[1].n - a[1].n), spent = p.sales.reduce((s, x) => s + (x.usd || 0), 0);
+  const last = p.logins[0], name = (m) => MODELS[m]?.name || m;
+  return `
+    <div class="d-section"><div class="section-label">Activity</div><dl class="kv">
+      <dt>Last seen</dt><dd>${esc(p.lastSeen ? `${ago(p.lastSeen)} · ${fmtDT(p.lastSeen, false)}` : "not yet")}</dd>
+      <dt>Account made by</dt><dd class="text">${u.signedUp ? "Themselves (sign-up page)" : "You (admin)"}</dd>
+      <dt>Last device</dt><dd class="text">${esc(last ? `${last.device}${last.phone ? " (phone)" : ""}` : "—")}</dd>
+      <dt>Total paid</dt><dd>${money(spent)} · ${n0(p.sales.length)} purchase${p.sales.length === 1 ? "" : "s"}</dd>
+      <dt>Generations</dt><dd>${n0(p.videos.length)} · ${n0(p.videos.filter((v) => v.status === "failed").length)} failed</dd>
+      <dt>Credits spent</dt><dd>${n0(p.videos.filter((v) => v.status !== "failed" && !v.givenBack).reduce((s, v) => s + v.credits, 0))}</dd>
+    </dl></div>
+    <div class="d-section"><div class="section-label">Tools used</div>
+      ${toolList.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Tool</th><th class="num">Made</th><th class="num">Failed</th><th class="num">Credits</th></tr></thead><tbody>${toolList.map(([m, x]) => `<tr><td>${esc(name(m))}</td><td class="num">${n0(x.n)}</td><td class="num">${n0(x.failed)}</td><td class="num">${n0(x.credits)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">Nothing made yet.</div>`}
+    </div>
+    <div class="d-section"><div class="section-label">All prompts (${n0(p.videos.length)})</div>
+      ${p.videos.length ? `<div class="prompt-list">${p.videos.map((v) => `<div class="prompt-item" data-video="${esc(v.id)}"><div class="pi-meta">${esc(fmtDT(v.requestedAt, false))} · ${esc(name(v.model))} · <span class="st ${esc(v.status)}"><i></i>${esc(v.status)}</span> · ${n0(v.credits)} credits</div><div class="pi-text">${esc(v.prompt)}</div></div>`).join("")}</div>` : `<div class="tile-foot">No prompts yet.</div>`}
+    </div>
+    <div class="d-section"><div class="section-label">Purchases</div>
+      ${p.sales.length ? `<div class="table-wrap"><table class="tbl"><tbody>${[...p.sales].reverse().map((x) => `<tr><td class="when">${esc(fmtDate(x.at))}<small>${esc(fmtTime(x.at))}</small></td><td>${n0(x.credits)} credits</td><td class="num">${money(x.usd)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">No purchases yet.</div>`}
+    </div>
+    <div class="d-section"><div class="section-label">Sign-in history</div>
+      ${p.logins.length ? `<div class="table-wrap"><table class="tbl"><tbody>${p.logins.map((l) => `<tr><td class="when">${esc(fmtDate(l.at))}<small>${esc(fmtTime(l.at))}</small></td><td>${esc(l.how)}</td><td class="dim">${esc(l.device)}${l.phone ? " · phone" : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">No sign-ins recorded yet.</div>`}
+    </div>`;
+}
+async function fillProfile(u) {
+  const box = () => document.getElementById("uProfile"), c = profiles.get(u.id);
+  if (c && now() - c.at < 60000) { if (box()) box().innerHTML = profileHTML(u, c.p); return; }
+  try { const p = await state.api.profile(u.id); profiles.set(u.id, { p, at: now() }); if (box() && drawerFor?.id === u.id) box().innerHTML = profileHTML(u, p); }
+  catch (err) { if (box()) box().innerHTML = `<div class="tile-foot">Couldn't load the full profile: ${esc(err.message)}</div>`; }
+}
 function showUser(id) {
   const u = state.data.users.find((x) => x.id === id); if (!u) return;
   drawerFor = { type: "user", id };
   const us = userStats(id), s = stats();
-  const vids = state.data.videos.filter((v) => v.userId === id).slice(0, 12);
   const hist = state.data.audit.filter((a) => [u.name, ...(u.oldNames || [])].includes(a.target)).slice(0, 12);
   openDrawer(`
     <div class="d-head">${userCell(u)}${u.status === "blocked" ? `<span class="st blocked" style="align-self:flex-start"><i></i>Blocked</span>` : ""}</div>
@@ -109,13 +142,12 @@ function showUser(id) {
       <dt>Last used</dt><dd>${esc(us.lastAt ? fmtDT(us.lastAt) : "never")}</dd>
       <dt>API credits used</dt><dd>${n0(us.credits)} · ${money(us.credits * s.costPerCredit)}</dd>
     </dl></div>
-    <div class="d-section"><div class="section-label">Recent</div>
-      ${vids.length ? `<div class="table-wrap"><table class="tbl"><tbody>${vids.map((v) => `<tr class="clickable" data-video="${esc(v.id)}"><td class="when">${esc(fmtDate(v.timestamps.requestedAt))}<small>${esc(fmtTime(v.timestamps.requestedAt))}</small></td><td class="prompt-cell" style="max-width:200px">${esc(v.prompt)}</td><td>${statusBadge(v)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">Nothing yet.</div>`}
-      ${us.total > 12 ? `<button class="link-btn" data-user-videos="${esc(u.id)}">See all ${n0(us.total)} →</button>` : ""}
-    </div>
+    <div id="uProfile" class="d-section"><div class="tile-foot">Loading full profile…</div></div>
+    ${us.total ? `<button class="link-btn" data-user-videos="${esc(u.id)}">Open all ${n0(us.total)} in Generations →</button>` : ""}
     <div class="d-section"><div class="section-label">Credit &amp; account history</div>
       ${hist.length ? `<div class="table-wrap"><table class="tbl"><tbody>${hist.map((a) => `<tr><td class="when">${esc(fmtDate(a.at))}<small>${esc(fmtTime(a.at))}</small></td><td>${esc(a.action)}</td><td class="dim">${esc(a.detail)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">No changes yet.</div>`}
     </div>`);
+  fillProfile(u);
 }
 
 export { closeDrawer, drawerFor, showVideo, showUser };

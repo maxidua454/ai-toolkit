@@ -24,11 +24,14 @@ function tipShow(html, e) {
 }
 const tipHide = () => { $("#chartTip").hidden = true; };
 
+// A row is one day ({day}) or anything with its own {label} (axis) and {title} (tooltip, table)
+const rowLabel = (r) => r.label ?? fmtDate(r.day);
+const rowTitle = (r) => r.title ?? new Date(r.day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 function axisLabels(rows, plotW, left) {
   const every = rows.length > 20 ? 5 : rows.length > 10 ? 2 : 1;
   const band = plotW / rows.length;
   return rows.map((r, i) => (i % every === 0 || i === rows.length - 1) && !(i !== rows.length - 1 && rows.length - 1 - i < every)
-    ? `<text class="tick" x="${left + band * i + band / 2}" text-anchor="middle" y="0">${esc(fmtDate(r.day))}</text>` : "").join("");
+    ? `<text class="tick" x="${left + band * i + band / 2}" text-anchor="middle" y="0">${esc(rowLabel(r))}</text>` : "").join("");
 }
 
 function stackedColumns(el, rows, keys) {
@@ -64,7 +67,7 @@ function stackedColumns(el, rows, keys) {
       const r = rows[+h.dataset.i];
       hb.setAttribute("x", h.getAttribute("x")); hb.setAttribute("opacity", "1");
       const total = keys.reduce((s, k) => s + r[k.key], 0);
-      tipShow(`<b>${esc(new Date(r.day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}</b>` +
+      tipShow(`<b>${esc(rowTitle(r))}</b>` +
         keys.map((k) => `<div class="row"><span><i style="background:${k.color}"></i>${esc(k.label)}</span><em>${n0(r[k.key])}</em></div>`).join("") +
         `<div class="row" style="margin-top:4px;border-top:1px solid var(--line);padding-top:4px"><span>Total</span><em>${n0(total)}</em></div>`, e);
     });
@@ -101,14 +104,14 @@ function lineChart(el, rows, key, color, label, fmt = n0) {
     const i = Math.max(0, Math.min(rows.length - 1, Math.floor((sx - L) / band)));
     ch.setAttribute("x1", x(i)); ch.setAttribute("x2", x(i)); ch.setAttribute("opacity", "1");
     cd.setAttribute("cx", x(i)); cd.setAttribute("cy", y(rows[i][key])); cd.setAttribute("opacity", "1");
-    tipShow(`<b>${esc(new Date(rows[i].day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}</b><div class="row"><span><i style="background:${color}"></i>${esc(label)}</span><em>${fmt(rows[i][key])}</em></div>`, e);
+    tipShow(`<b>${esc(rowTitle(rows[i]))}</b><div class="row"><span><i style="background:${color}"></i>${esc(label)}</span><em>${fmt(rows[i][key])}</em></div>`, e);
   });
   $("#lh", el).addEventListener("mouseleave", () => { ch.setAttribute("opacity", "0"); cd.setAttribute("opacity", "0"); tipHide(); });
 }
 
-function chartTable(rows, cols) {
-  return `<div class="table-wrap" style="margin-top:12px;max-height:260px"><table class="tbl"><thead><tr><th>Day</th>${cols.map((c) => `<th class="num">${esc(c.label)}</th>`).join("")}</tr></thead>
-    <tbody>${[...rows].reverse().map((r) => `<tr><td>${esc(new Date(r.day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}</td>${cols.map((c) => `<td class="num">${(c.fmt || n0)(r[c.key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+function chartTable(rows, cols, first = "Day") {
+  return `<div class="table-wrap" style="margin-top:12px;max-height:260px"><table class="tbl"><thead><tr><th>${esc(first)}</th>${cols.map((c) => `<th class="num">${esc(c.label)}</th>`).join("")}</tr></thead>
+    <tbody>${[...rows].reverse().map((r) => `<tr><td>${esc(rowTitle(r))}</td>${cols.map((c) => `<td class="num">${(c.fmt || n0)(r[c.key])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function chartPanel(id, title, sub, legend) {
   return `<section class="panel">
@@ -121,7 +124,7 @@ const charts = [];
 function drawCharts() {
   for (const c of charts) {
     const el = document.getElementById(c.id); if (!el) continue;
-    if (state.chartTables[c.id]) el.innerHTML = chartTable(c.rows(), c.cols);
+    if (state.chartTables[c.id]) el.innerHTML = chartTable(c.rows(), c.cols, c.first);
     else c.draw(el);
   }
 }

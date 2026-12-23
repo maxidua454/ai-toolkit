@@ -8,11 +8,12 @@ const { settings, saveSettings } = require("./settings");
 const { audit } = require("./audit");
 const { changeUser } = require("./users");
 const { refreshBalance } = require("./balance");
+const analytics = require("./analytics");
 
 // Saves a video; if it failed, its credits go back first. Removing the same ledger row twice does
 // nothing, so this is safe to repeat and can never refund twice.
 async function saveTracked(v) {
-  if (v.status === "failed" && v.credits && !v.refunded) { await store.releaseCredits(v.periodId, v.id); v.refunded = true; }
+  if (v.status === "failed" && v.credits && !v.refunded) { await store.releaseCredits(v.periodId, v.id); v.refunded = true; analytics.generation(modelOf(v), true); }
   await store.saveVideo(v);
   live.set(v.id, { v, at: now() });
 }

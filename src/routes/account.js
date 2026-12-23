@@ -5,6 +5,7 @@ const { wrap, httpErr, setCookie, rateLimit } = require("../lib/http");
 const { makeToken, checkPassword, hashPassword } = require("../lib/security");
 const { now, uid } = require("../lib/util");
 const { audit } = require("../services/audit");
+const analytics = require("../services/analytics");
 const { requireUser } = require("../middleware/auth");
 const { settings } = require("../services/settings");
 const { addPage } = require("../services/live");
@@ -18,6 +19,7 @@ router.post("/login", wrap(async (req, res) => {
   if (!u || !checkPassword(pw, u.passwordHash)) throw httpErr(401, "Wrong email or password");
   if (u.status === "blocked") throw httpErr(403, "This account is blocked");
   setCookie(res, req, "studio_user", makeToken({ r: "user", u: u.id, v: u.sessionVersion || 0 }, 30), 30);
+  analytics.signIn(req, u.id, "Signed in");
   res.json({ ok: true });
 }));
 // New customers make their own account (no credits yet; they buy a pack next).
@@ -38,6 +40,7 @@ router.post("/signup", wrap(async (req, res) => {
     await audit("users", "Customer signed up", name, email);
   } finally { await store.unclaim("signup:" + email).catch(() => {}); }
   setCookie(res, req, "studio_user", makeToken({ r: "user", u: u.id, v: u.sessionVersion }, 30), 30);
+  analytics.signIn(req, u.id, "Signed up");
   res.json({ ok: true });
 }));
 router.post("/logout",(req, res) => { setCookie(res, req, "studio_user", "", 0); res.json({ ok: true }); });

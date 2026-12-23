@@ -28,5 +28,6 @@ router.use(require("./credits"));
 router.use(require("./videos"));
 router.use(require("./settings"));
 router.use(require("./access"));
+router.use(require("./analytics"));
 
 module.exports = router;

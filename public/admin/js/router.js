@@ -13,11 +13,13 @@ import { renderSite } from "./pages/site.js";
 import { renderHome } from "./pages/home.js";
 import { renderModels } from "./pages/models.js";
 import { renderSettings } from "./pages/settings.js";
+import { renderAnalytics } from "./pages/analytics.js";
 import { closeDrawer, drawerFor, showVideo, showUser } from "./ui/drawer.js";
 
 const PAGES = {
   plan: { title: "Top-up planner", sub: () => `Balance checked ${ago(state.data.kie.checkedAt)}`, render: renderPlan },
   overview: { title: "Overview", sub: () => `Updated ${fmtTime(now())}`, render: renderOverview },
+  analytics: { title: "Analytics", sub: () => "Visitors, sign-ups and how the studio is used", render: renderAnalytics },
   videos: { title: "Generations", sub: () => "Every video and image with exact timings, status and cost", render: renderVideos },
   users: { title: "Users", sub: () => "Customers, their credits and access", render: renderUsers },
   credits: { title: "API credits", sub: () => `Balance checked ${ago(state.data.kie.checkedAt)}`, render: renderCredits },
@@ -34,6 +36,7 @@ function setActions() {
   const a = $("#pageActions");
   if (state.page === "videos") a.innerHTML = `<button class="btn sm" id="exportCsv">${ICONS.dl}<span>Export CSV</span></button>`;
   else if (state.page === "users") a.innerHTML = `<button class="btn sm primary" id="addUser">${ICONS.plus}<span>Add user</span></button>`;
+  else if (state.page === "analytics") a.innerHTML = `<button class="btn sm" id="anRefresh">${ICONS.refresh}<span>Refresh</span></button>`;
   else if (state.page === "credits") a.innerHTML = `<button class="btn sm" id="refreshBal2">${ICONS.refresh}<span>Refresh balance</span></button>`;
   else a.innerHTML = "";
 }

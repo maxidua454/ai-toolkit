@@ -4,6 +4,7 @@ const { PUBLIC } = require("./config");
 const { homePage, landingPage, SITE_URL } = require("./services/page");
 const { cookie } = require("./lib/http");
 const { readToken } = require("./lib/security");
+const analytics = require("./services/analytics");
 
 const send = (page, status) => (req, res, next) => page(req).then((html) => res.status(status).set("Cache-Control", "no-cache").type("html").send(html)).catch(next);
 // A signed-in customer opening the home page goes straight to their studio ("/?home" shows it anyway).
@@ -19,8 +20,13 @@ app.disable("x-powered-by");
 
 app.use(express.json({ limit: "200kb" }));
 app.use((req, res, next) => { res.set("X-Content-Type-Options", "nosniff"); res.set("Referrer-Policy", "same-origin"); next(); });
-app.get("/", (req, res, next) => (signedIn(req) && !("home" in req.query) ? res.redirect(302, "/app") : home(200)(req, res, next)));
-app.get("/app", studio(200));
+app.get("/", (req, res, next) => {
+  if (signedIn(req) && !("home" in req.query)) return res.redirect(302, "/app");
+  analytics.pageView(req, res, "home"); home(200)(req, res, next);
+});
+app.get("/app", (req, res, next) => { analytics.pageView(req, res, signedIn(req) ? "studio" : "signin"); studio(200)(req, res, next); });
+// Small signals from the home page for the admin's Analytics page (e.g. "saw the prices")
+app.post("/api/t", (req, res) => { analytics.event(req, res, String(req.query.e || "")); res.status(204).end(); });
 app.get(["/app/", "/index.html"], (req, res) => res.redirect(301, "/app"));
 app.get("/home.html", (req, res) => res.redirect(301, "/"));
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(robots));

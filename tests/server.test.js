@@ -208,5 +208,27 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
     const packs = H.DEFAULT_HOME.plans.map((p) => ({ n: p.name, perCredit: H.num(p.price) / H.num(p.credits) }));
     ok("every pack keeps at least 40% gross margin at the highest possible cost", packs.every((p) => (p.perCredit - 0.01) / p.perCredit >= 0.399), packs);
   }
+  // ── analytics: visitors, the funnel, studio use and customer profiles
+  {
+    const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+    const an = async () => (await req("a", "GET", "/api/admin/analytics?days=1&tz=0")).d, before = await an();
+    await fetch(B + "/", { headers: { "User-Agent": "Googlebot/2.1" } }); await fetch(B + "/"); await fetch(B + "/", { headers: { "User-Agent": UA, Cookie: jar.a } });
+    const mid = await an();
+    ok("analytics: bots, scripts and the admin's own visits aren't counted", mid.totals.views === before.totals.views && mid.totals.visitors === before.totals.visitors, [before.totals, mid.totals]);
+    const first = await fetch(B + "/", { headers: { "User-Agent": UA } }), gv = first.headers.get("set-cookie")?.match(/gv=([\w-]+)/)?.[1];
+    ok("analytics: a visitor gets an anonymous id cookie", !!gv && /HttpOnly/.test(first.headers.get("set-cookie")));
+    const h = { "User-Agent": UA, Cookie: "gv=" + gv };
+    await fetch(B + "/", { headers: h }); await fetch(B + "/api/t?e=pricing", { method: "POST", headers: h }); await fetch(B + "/api/t?e=nonsense", { method: "POST", headers: h });
+    await fetch(B + "/app?signup=1&pack=Creator", { headers: h, redirect: "manual" });
+    await sleep(300);
+    const r = await an();
+    ok("analytics: page views and unique visitors (same person twice = 1)", r.totals.views === before.totals.views + 3 && r.totals.visitors === before.totals.visitors + 1 && r.pages.signin === before.pages.signin + 1, r.totals);
+    ok("analytics: funnel steps and the pack clicked", r.funnel[1].n === before.funnel[1].n + 1 && r.funnel[2].n === before.funnel[2].n + 1 && r.packs.Creator >= 1, [r.funnel, r.packs]);
+    ok("analytics: generations counted by tool", r.tools.length > 0 && r.totals.gens >= r.tools[0].gens && r.hourly && r.rows.length === 24, r.tools);
+    ok("analytics: needs the admin", (await req("cred", "GET", "/api/admin/analytics")).s === 401 && (await req("cred", "GET", `/api/admin/users/${c1}/profile`)).s === 401);
+    const pf = (await req("a", "GET", `/api/admin/users/${c1}/profile`)).d;
+    ok("customer profile: every prompt, purchases, sign-ins, last seen", pf.videos.length > 0 && pf.videos.every((v) => typeof v.prompt === "string" && v.model) && pf.sales.length > 0 && pf.logins.length > 0 && pf.lastSeen > 0, { v: pf.videos?.length, s: pf.sales?.length, l: pf.logins, seen: pf.lastSeen });
+    ok("customer profile: nothing secret in it", !JSON.stringify(pf).includes("passwordHash") && !/taskId|videoUrl/.test(JSON.stringify(pf)));
+  }
   console.log(bad ? bad + " FAILED" : "all credit tests passed"); srv.kill(); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("TEST ERROR", e.stack, "\n", log.slice(-1500)); srv.kill(); process.exit(1); });

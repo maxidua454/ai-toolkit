@@ -1,5 +1,6 @@
 // Customer videos and images: list, create, live updates, download.
 const router = require("express").Router();
+const analytics = require("../services/analytics");
 const crypto = require("crypto");
 const store = require("../storage");
 const kie = require("../kie");
@@ -140,6 +141,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
     await store.unclaim("create:" + id).catch(() => {});
     throw httpErr(402, "Not enough credits");
   }
+  analytics.generation(v.model);
   await submitAttempt(v);
   wakeTracker();
   await changeUser(req.user.id, (u) => { u.lastVideoAt = t; });
