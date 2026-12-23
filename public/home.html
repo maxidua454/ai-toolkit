@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Studio · AI Video & Images</title>
+<title>Graphico AI Labs · AI Video & Images</title>
 <meta name="description" content="Create AI videos and images in minutes.">
+<meta name="theme-color" content="#07070a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
@@ -12,20 +13,23 @@
 <link rel="stylesheet" href="/css/home.css">
 </head>
 <body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<div class="spot" id="spot" aria-hidden="true"></div>
 
 <!-- Everything inside <main> is filled in by js/home.js from what the owner wrote in admin → Home page -->
 <header class="nav" id="nav">
   <div class="wrap nav-in">
     <a class="brand" href="/" aria-label="Home">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 4.5v15l14-7.5z" fill="currentColor"/></svg></span>
-      <span class="brand-name">Studio</span>
+      <span class="brand-name">Graphico AI Labs</span>
     </a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="#showcase">Showcase</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+    <nav class="nav-links" id="navLinks" aria-label="Sections">
+      <a href="#showcase">Showcase</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#contact">Contact</a>
     </nav>
     <div class="nav-right">
       <a class="btn ghost" href="/app" id="navSign">Sign in</a>
-      <a class="btn primary" href="/app" data-cta>Start creating</a>
+      <a class="btn primary magnetic" href="/app" data-cta>Start creating</a>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><i></i><i></i></button>
     </div>
   </div>
 </header>
@@ -34,52 +38,91 @@
 
 <main id="home">
   <section class="hero">
-    <div class="hero-bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><div class="grid-lines"></div></div>
-    <div class="wrap hero-in">
-      <span class="badge reveal" id="hBadge"></span>
-      <h1 class="reveal"><span id="hTitle"></span> <span class="grad" id="hTitleColor"></span></h1>
-      <p class="lead reveal" id="hSubtitle"></p>
-      <div class="hero-cta reveal">
-        <a class="btn primary lg" href="/app" data-cta id="hPrimary"></a>
-        <a class="btn ghost lg" href="#pricing" id="hSecondary"></a>
+    <div class="hero-bg" aria-hidden="true">
+      <i class="orb o1" data-depth="0.6"></i><i class="orb o2" data-depth="-0.4"></i><i class="orb o3" data-depth="0.25"></i>
+      <div class="grid-lines"></div><div class="noise"></div>
+    </div>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="badge reveal" id="hBadge"></span>
+        <h1 class="reveal"><span id="hTitle"></span> <span class="grad shine" id="hTitleColor"></span></h1>
+        <p class="lead reveal" id="hSubtitle"></p>
+        <div class="hero-cta reveal">
+          <a class="btn primary lg magnetic" href="/app" data-cta id="hPrimary"></a>
+          <a class="btn ghost lg" href="#pricing" id="hSecondary"></a>
+        </div>
+        <div class="stats reveal" id="hStats"></div>
       </div>
-      <div class="stats reveal" id="hStats"></div>
+
+      <!-- A small live demo of the studio: a prompt types itself, renders, and plays -->
+      <div class="demo reveal" id="demo" aria-hidden="true">
+        <div class="demo-card tilt">
+          <div class="demo-top"><i></i><i></i><i></i><span>New video</span></div>
+          <div class="demo-screen">
+            <div class="demo-frame" id="demoFrame"><div class="scene"><i class="sun"></i><i class="hill h1"></i><i class="hill h2"></i><i class="hill h3"></i><i class="bird b1"></i><i class="bird b2"></i></div></div>
+            <div class="demo-render" id="demoRender"><div class="ring"></div><span id="demoPct">0%</span></div>
+            <div class="demo-chip"><span class="dot"></span><span id="demoState">Writing prompt…</span></div>
+          </div>
+          <div class="demo-prompt"><span id="demoText"></span><b class="caret"></b></div>
+          <div class="demo-bar">
+            <span class="pill">16:9</span><span class="pill">10s</span><span class="pill">Sound</span>
+            <span class="demo-go">Generate</span>
+          </div>
+        </div>
+        <div class="float f1"><b>Ready</b><span>in minutes</span></div>
+        <div class="float f2"><b>Refunded</b><span>if it fails</span></div>
+      </div>
     </div>
   </section>
 
+  <div class="marquee" aria-hidden="true"><div class="marquee-track" id="marquee"></div></div>
+
   <section class="section" id="showcase">
     <div class="wrap">
-      <div class="head reveal"><h2 id="sTitle"></h2><p id="sText"></p></div>
+      <div class="head reveal"><span class="eyebrow">Showcase</span><h2 id="sTitle"></h2><p id="sText"></p></div>
       <div class="showcase" id="sGrid"></div>
     </div>
   </section>
 
   <section class="section" id="how">
     <div class="wrap">
-      <div class="head reveal"><h2 id="stTitle"></h2></div>
-      <div class="steps" id="stGrid"></div>
+      <div class="head reveal"><span class="eyebrow">How it works</span><h2 id="stTitle"></h2></div>
+      <div class="steps" id="stGrid"><div class="steps-line" aria-hidden="true"><i id="stLine"></i></div></div>
     </div>
   </section>
 
   <section class="section" id="features">
     <div class="wrap">
-      <div class="head reveal"><h2 id="fTitle"></h2></div>
+      <div class="head reveal"><span class="eyebrow">Features</span><h2 id="fTitle"></h2></div>
       <div class="cards features" id="fGrid"></div>
     </div>
   </section>
 
   <section class="section" id="pricing">
+    <div class="pricing-glow" aria-hidden="true"></div>
     <div class="wrap">
-      <div class="head reveal"><h2 id="pTitle"></h2><p id="pText"></p></div>
+      <div class="head reveal"><span class="eyebrow">Pricing</span><h2 id="pTitle"></h2><p id="pText"></p></div>
+      <div class="len reveal" id="lenBox">
+        <span class="len-label" id="lenLabel"></span>
+        <div class="seg" id="lenSeg" role="radiogroup" aria-label="Video length"><i class="seg-pill" id="segPill"></i></div>
+      </div>
       <div class="plans" id="pGrid"></div>
+      <p class="swipe-hint" aria-hidden="true">Swipe to see all packs →</p>
       <p class="small-print reveal" id="pNote"></p>
     </div>
   </section>
 
   <section class="section" id="faq">
     <div class="wrap narrow">
-      <div class="head reveal"><h2 id="qTitle"></h2></div>
+      <div class="head reveal"><span class="eyebrow">FAQ</span><h2 id="qTitle"></h2></div>
       <div class="faq" id="qList"></div>
+    </div>
+  </section>
+
+  <section class="section" id="contact">
+    <div class="wrap">
+      <div class="head reveal"><span class="eyebrow">Contact</span><h2 id="ctTitle"></h2><p id="ctText"></p></div>
+      <div class="contact" id="ctGrid"></div>
     </div>
   </section>
 
@@ -88,14 +131,18 @@
       <div class="final-card reveal">
         <div class="final-glow" aria-hidden="true"></div>
         <h2 id="cTitle"></h2><p id="cText"></p>
-        <a class="btn primary lg" href="/app" data-cta id="cButton"></a>
+        <a class="btn primary lg magnetic" href="/app" data-cta id="cButton"></a>
       </div>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap foot-in"><span id="footText"></span><span id="footContact"></span></div>
+  <div class="wrap foot-in">
+    <a class="brand" href="/" aria-label="Home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 4.5v15l14-7.5z" fill="currentColor"/></svg></span><span class="brand-name">Graphico AI Labs</span></a>
+    <nav class="foot-links" aria-label="Footer"><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#contact">Contact</a><a href="/app">Sign in</a></nav>
+    <span class="foot-copy" id="footText"></span>
+  </div>
 </footer>
 
 <script src="/shared/home.js"></script>

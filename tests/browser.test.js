@@ -77,25 +77,29 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await size(1440, 900); await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#fGrid .card').length > 0"));
   await sleep(1200);
   const homeText = await txt("body");
-  ok("home page: title, 3 numbers, samples, steps, features, packs and questions all shown", /Create stunning AI videos/.test(homeText) && await ev("document.querySelectorAll('#hStats .stat').length === 3 && document.querySelectorAll('#sGrid .tile').length === 6 && document.querySelectorAll('#stGrid .step').length === 3 && document.querySelectorAll('#fGrid .card').length === 6 && document.querySelectorAll('#pGrid .plan').length === 3 && document.querySelectorAll('#qList details').length === 5"), homeText.slice(0, 300));
-  ok("home page: no model names, no model count, no model section — not even hidden in the page source", !/studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b/i.test(await ev("document.documentElement.outerHTML")), (await ev("document.documentElement.outerHTML")).match(/.{40}(studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b).{40}/i)?.[0]);
+  ok("home page: title, 3 numbers, samples, steps, features, packs and questions all shown", /Create cinematic AI videos/.test(homeText) && await ev("document.querySelectorAll('#hStats .stat').length === 3 && document.querySelectorAll('#sGrid .tile').length === 6 && document.querySelectorAll('#stGrid .step').length === 3 && document.querySelectorAll('#fGrid .card').length === 6 && document.querySelectorAll('#pGrid .plan').length === 7 && document.querySelectorAll('#qList details').length === 6 && document.querySelectorAll('#ctGrid .card').length === 3"), homeText.slice(0, 300));
+  ok("home page: no model names except the one counted on the packs, no model count, no model section — not even hidden in the page source", !/studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b/i.test(await ev("document.documentElement.outerHTML")), (await ev("document.documentElement.outerHTML")).match(/.{40}(studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b).{40}/i)?.[0]);
   ok("home page: no provider names or costs", !/kie|muse|redpanda|creditsConsumed|unitCosts|minRates/i.test(await ev("document.documentElement.outerHTML")));
   ok("home page: sections fade in as you scroll", await ev("document.querySelector('.hero h1').classList.contains('in')"));
   ok("home page buttons go to the sign-in page", await ev("[...document.querySelectorAll('[data-cta]')].every((a) => a.getAttribute('href') === '/app')"));
+  ok("packs: Starter (270 credits) = 27 videos of 10 s; 30 s shows 9; $29.99 pack = 60 × 30 s", await ev("document.querySelector('#pGrid .plan .roll').textContent === '27'") && /Seedance 2\.5/.test(await txt("#pGrid")));
+  await click('#lenSeg [data-len="30"]'); await sleep(900);
+  ok("switching to 30 s rolls every pack to its new count", await ev("[...document.querySelectorAll('#pGrid .roll')].map((x) => x.textContent).join() === '9,20,40,60,100,200,600'"), await ev("[...document.querySelectorAll('#pGrid .roll')].map((x) => x.textContent).join()"));
+  ok("contact boxes say Coming soon until the owner fills them", (await txt("#ctGrid")).match(/Coming soon/g)?.length === 3);
   await shot("home-desktop.png");
   await send("Page.navigate", { url: B + "/" }); await until(() => ev("location.pathname === '/app'")); ok('signed-in customer opening "/" goes straight to the studio', true);
   // the owner changes it from admin → Home page
   await send("Page.navigate", { url: B + "/admin/#/home" }); await until(() => ev("!!document.getElementById('saveHome')"));
-  await type("#hm_title", "Make magic"); await type("#hm_ctaLink", "javascript:alert(1)"); await type("#hm_plans_3_name", "Agency"); await type("#hm_plans_3_price", "$199");
+  await type("#hm_title", "Make magic"); await type("#hm_ctaLink", "javascript:alert(1)"); await type("#hm_plans_7_name", "Enterprise"); await type("#hm_plans_7_price", "$999");
   await click("#saveHome"); await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.home.title === "Make magic");
-  { const h = (await req("a", "GET", "/api/admin/snapshot")).d.settings.home; ok("admin → Home page saves; a javascript: link is made safe; a 4th pack is added", h.plans.length === 4 && h.plans[3].name === "Agency" && !/^javascript:/i.test(h.ctaLink), { ctaLink: h.ctaLink, plans: h.plans.length }); }
-  await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#pGrid .plan').length === 4"));
-  ok("the home page shows the change at once", /Make magic/.test(await txt("h1")) && /Agency/.test(await txt("#pGrid")));
+  { const h = (await req("a", "GET", "/api/admin/snapshot")).d.settings.home; ok("admin → Home page saves; a javascript: link is made safe; an 8th pack is added", h.plans.length === 8 && h.plans[7].name === "Enterprise" && !/^javascript:/i.test(h.ctaLink), { ctaLink: h.ctaLink, plans: h.plans.length }); }
+  await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#pGrid .plan').length === 8"));
+  ok("the home page shows the change at once", /Make magic/.test(await txt("h1")) && /Enterprise/.test(await txt("#pGrid")));
   await size(390, 844, true); await send("Page.reload"); await until(() => ev("document.querySelectorAll('#fGrid .card').length > 0")); await sleep(800);
   ok("home page on a phone: nothing sticks out sideways", await ev("document.documentElement.scrollWidth <= innerWidth"), await ev("[document.documentElement.scrollWidth, innerWidth]"));
   await shot("home-phone.png"); await size(1440, 900);
   await send("Page.navigate", { url: B + "/admin/#/home" }); await until(() => ev("!!document.getElementById('homeOriginal')")); await click("#homeOriginal"); await click("#saveHome");
-  await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.home.title === "Create stunning AI videos"); ok("Reset to defaults puts the starting texts back", true);
+  await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.home.title === "Create cinematic AI videos"); ok("Reset to defaults puts the starting texts back", true);
   ok("no page errors", !errs.length, errs);
   console.log(bad ? bad + " FAILED" : "all browser tests passed"); stop(bad ? 1 : 0);
 })().catch((e) => { console.error("TEST ERROR", e.message, "\n", log.slice(-1000)); stop(1); });

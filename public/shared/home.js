@@ -1,24 +1,27 @@
 // ─────────────────────────────────────────────────────────────
-//  The home page: every text, sample and price card on it, with the starting texts.
+//  The home page: every text, sample and price pack on it, with the starting texts.
 //  Shared by the server (which saves and checks), the home page (which shows it)
 //  and the admin panel (which builds its form from SECTIONS), so all three agree.
 //  Everything here is free text the owner can change in admin → Home page.
 // ─────────────────────────────────────────────────────────────
 (function (root, make) { if (typeof module === "object") module.exports = make(); else root.StudioHome = make(); })(this, () => {
+  // Bump when the starting texts change a lot: older saved pages then start from the new texts.
+  const VERSION = 2;
   const DEFAULT_HOME = {
-    badge: "New · Faster, sharper videos",
-    title: "Create stunning AI videos",
-    titleColor: "and images in seconds",
-    subtitle: "Describe a scene, add your own images, video or audio, and get a finished video with sound. Pay only for what you make. Failed generations are always free.",
+    v: VERSION,
+    badge: "Seedance 2.5 is here",
+    title: "Create cinematic AI videos",
+    titleColor: "from a single sentence",
+    subtitle: "Describe a scene, add your own images, video or audio, and get a finished video with sound, or a stunning image in seconds. One credit balance for everything. Failed generations are always refunded.",
     ctaPrimary: "Start creating",
     ctaSecondary: "See pricing",
     ctaLink: "",
     stats: [
-      { value: "1080p", label: "Up to full HD" },
+      { value: "30s", label: "Videos up to 30 seconds" },
       { value: "Sound", label: "Included in videos" },
-      { value: "Free", label: "If a generation fails" },
+      { value: "100%", label: "Refund if a generation fails" },
     ],
-    showcaseTitle: "Made with our studio",
+    showcaseTitle: "Made with Graphico AI Labs",
     showcaseText: "A few things you can make. Every one started as a sentence.",
     showcase: [
       { url: "", caption: "Golden hour drone shot over a misty mountain lake" },
@@ -28,37 +31,48 @@
       { url: "", caption: "Portrait photo with soft studio light" },
       { url: "", caption: "A paper boat floats down a stream in a sunny park" },
     ],
-    stepsTitle: "How it works",
+    stepsTitle: "From idea to video in three steps",
     steps: [
       { title: "Describe it", text: "Write what you want to see. Add images, video or audio as references if you like." },
-      { title: "Choose quality", text: "Pick quality and length. You see the exact price before you start." },
+      { title: "Choose quality", text: "Pick quality and length. You see the exact price in credits before you start." },
       { title: "Download", text: "Your video or image is ready in minutes. Download it and use it anywhere." },
     ],
-    featuresTitle: "Everything you need",
+    featuresTitle: "Everything you need to create",
     features: [
       { title: "Sound included", text: "Videos come with matching sound, music and spoken dialogue." },
       { title: "Use your own references", text: "Bring images, clips or audio and mention them in your prompt." },
       { title: "Any shape", text: "Landscape for YouTube, portrait for Reels and TikTok, or square." },
       { title: "Failed ones are free", text: "If a generation fails, your credits come straight back." },
-      { title: "Clear prices", text: "One credit balance for everything. The cost is shown before you click." },
+      { title: "Clear prices", text: "One credit balance for videos and images. The cost is shown before you click." },
       { title: "Fast results", text: "Most videos are ready in a few minutes; images in seconds." },
     ],
     pricingTitle: "Simple credit packs",
-    pricingText: "Buy credits once and use them on videos and images.",
+    pricingText: "Pick a pack and see exactly how many videos you get. Credits work for all your videos and images.",
+    videoName: "Seedance 2.5",
+    videoRate: "1",
     plans: [
-      { name: "Starter", price: "$10", credits: "400 credits", note: "Try it out", badge: "" },
-      { name: "Creator", price: "$28", credits: "1,200 credits", note: "For regular creators", badge: "Most popular" },
-      { name: "Pro", price: "$60", credits: "2,800 credits", note: "Best price per credit", badge: "" },
+      { name: "Starter", price: "$4.99", credits: "270", note: "Try it out", badge: "" },
+      { name: "Basic", price: "$9.99", credits: "600", note: "For your first projects", badge: "" },
+      { name: "Creator", price: "$19.99", credits: "1200", note: "For regular creators", badge: "Most popular" },
+      { name: "Plus", price: "$29.99", credits: "1800", note: "More room to experiment", badge: "" },
+      { name: "Pro", price: "$49.99", credits: "3000", note: "For weekly content", badge: "" },
+      { name: "Studio", price: "$99.99", credits: "6000", note: "For teams and agencies", badge: "Best value" },
+      { name: "Agency", price: "$299.99", credits: "18000", note: "For high-volume production", badge: "" },
     ],
-    pricingNote: "Credits are used per second of video or per image. Failed generations cost nothing.",
+    pricingNote: "All packs are valid for 30 days. Credits work across everything you create. Failed generations are refunded automatically.",
     faqTitle: "Questions",
     faq: [
-      { q: "What are credits?", a: "Credits are what you spend to make videos and images. The price in credits is shown before you generate." },
+      { q: "What are credits?", a: "Credits are what you spend to make videos and images. The price in credits is shown before you generate, so there are no surprises." },
+      { q: "How many videos do I get?", a: "Every pack shows it: pick 10, 15 or 30 seconds above the packs and you see how many Seedance 2.5 videos your credits make. Other video and image options use a different number of credits." },
+      { q: "How long do my credits last?", a: "Every pack is valid for 30 days from the moment you buy it." },
       { q: "What if a generation fails?", a: "You get every credit back automatically. You only pay for results." },
       { q: "Can I use the videos commercially?", a: "Yes, what you make is yours to use in your projects, ads and social media." },
-      { q: "How do I buy credits?", a: "Contact us and we will add credits to your account right away." },
-      { q: "Do videos have sound?", a: "Yes, videos are generated with matching sound. Dialogue written in your prompt is spoken." },
+      { q: "How do I buy credits?", a: "Secure checkout is coming soon. Until then, contact us and we will add credits to your account." },
     ],
+    contactTitle: "Talk to us",
+    contactText: "Questions about packs, bigger volumes or your account? We are here to help.",
+    contactEmail: "",
+    contactWhatsapp: "",
     ctaTitle: "Ready to create?",
     ctaText: "Turn your next idea into a video in minutes.",
     footer: "",
@@ -76,9 +90,14 @@
       list: { key: "showcase", count: 9, label: "Sample", fields: [["url", "Video or image link"], ["caption", "Caption"]] } },
     { title: "How it works", text: "", fields: [["stepsTitle", "Title"]], list: { key: "steps", count: 4, label: "Step", fields: [["title", "Title"], ["text", "Text", { long: true }]] } },
     { title: "Features", text: "", fields: [["featuresTitle", "Title"]], list: { key: "features", count: 9, label: "Feature", fields: [["title", "Title"], ["text", "Text", { long: true }]] } },
-    { title: "Pricing", text: "Your credit packs", fields: [["pricingTitle", "Title"], ["pricingText", "Text", { long: true }], ["pricingNote", "Small print under the packs", { long: true, wide: true }]],
-      list: { key: "plans", count: 4, label: "Pack", fields: [["name", "Name"], ["price", "Price"], ["credits", "Credits"], ["note", "Short note"], ["badge", "Badge", { help: "e.g. Most popular. Empty = none" }]] } },
+    { title: "Pricing", text: "Your credit packs. Each pack shows how many videos its credits make (credits ÷ credits per second ÷ length)", fields: [
+      ["pricingTitle", "Title"], ["pricingText", "Text", { long: true }],
+      ["videoName", "Video model counted on the packs", { help: "e.g. Seedance 2.5" }], ["videoRate", "Its credits per second", { help: "e.g. 1" }],
+      ["pricingNote", "Small print under the packs", { long: true, wide: true }]],
+      list: { key: "plans", count: 8, label: "Pack", fields: [["name", "Name"], ["price", "Price"], ["credits", "Credits", { help: "A number, e.g. 1200" }], ["note", "Short note"], ["badge", "Badge", { help: "e.g. Most popular. Empty = none" }]] } },
     { title: "Questions (FAQ)", text: "", fields: [["faqTitle", "Title"]], list: { key: "faq", count: 8, label: "Question", fields: [["q", "Question"], ["a", "Answer", { long: true }]] } },
+    { title: "Contact", text: "Empty boxes show “Coming soon”", fields: [["contactTitle", "Title"], ["contactText", "Text", { long: true }],
+      ["contactEmail", "Email", { help: "e.g. support@yourdomain.com" }], ["contactWhatsapp", "WhatsApp number or link", { help: "e.g. +1 555 123 4567 or https://wa.me/…" }]] },
     { title: "Bottom of the page", text: "", fields: [["ctaTitle", "Title"], ["ctaText", "Text", { long: true }], ["footer", "Footer text", { help: "Empty = © year and your site name" }]] },
   ];
 
@@ -88,10 +107,13 @@
   const safeUrl = (x) => { const u = text(x); return /^(https?:\/\/|mailto:|tel:|\/)/i.test(u) || u === "" ? u : "https://" + u.replace(/^[a-z]+:/i, ""); };
   const LINKS = new Set(["ctaLink", "url"]);
   const clean1 = (k, v) => (LINKS.has(k) ? safeUrl(v) : text(v));
+  // "1,200 credits" → 1200
+  const num = (x) => { const n = Number(String(x ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };
 
   // Saved values on top of the starting texts, so a new box always has something in it.
   function fullHome(saved) {
-    const h = { ...structuredClone(DEFAULT_HOME), ...(saved || {}) };
+    const own = saved && saved.v === VERSION ? saved : {};
+    const h = { ...structuredClone(DEFAULT_HOME), ...own, v: VERSION };
     for (const s of SECTIONS) if (s.list && !Array.isArray(h[s.list.key])) h[s.list.key] = structuredClone(DEFAULT_HOME[s.list.key]);
     return h;
   }
@@ -109,5 +131,5 @@
     }
     return next;
   }
-  return { DEFAULT_HOME, SECTIONS, fullHome, cleanHome, safeUrl };
+  return { DEFAULT_HOME, SECTIONS, VERSION, fullHome, cleanHome, safeUrl, num };
 });

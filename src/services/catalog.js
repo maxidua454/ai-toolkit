@@ -4,7 +4,7 @@ const { httpErr } = require("../lib/http");
 
 const THEMES = ["violet", "blue", "green", "orange", "red", "pink"];
 const DEFAULT_SITE = {
-  name: "Studio", tagline: "AI Video & Images", theme: "violet",
+  name: "Graphico AI Labs", tagline: "AI Video & Images", theme: "violet",
   headline: "Turn ideas into", headlineColor: "cinematic video",
   intro: "Describe a scene, add reference images, video or audio, and get a finished video with sound.",
   signTitle: "Welcome back", signText: "Sign in to start creating.",
