@@ -18,29 +18,52 @@
   const MODELS = {
     studio: {
       id: "studio", name: "Video", kind: "video", about: "",
-      qualities: [{ id: "720p", rate: 3 }],            // credits per second
+      qualities: [{ id: "720p", rate: 1 }],            // credits per second
       defaultQuality: "720p",
-      promptMin: 1, promptMax: 32000,
-      ratios: ratios("16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"), defaultRatio: "16:9",
+      promptMin: 1, promptMax: 5000,
+      ratios: ratios("16:9", "9:16", "1:1", "4:3", "3:4", "21:9"), defaultRatio: "16:9",
       duration: { min: 4, max: 30, default: 10, presets: [5, 10, 15, 30], auto: -1 },
-      limits: { images: 20, videos: 5, audios: 5, videoTotalSeconds: 30, audioTotalSeconds: null, imageBytes: 50_000_000, videoBytes: 50 * MB, audioBytes: 128 * MB, audioTotalBytes: 128 * MB },
-      types: { image: IMAGE, video: VIDEO, audio: [...WAV_MP3, "audio/ogg", "audio/flac", "audio/x-flac", "audio/mp4", "audio/x-m4a", "audio/m4a"] },
+      limits: { images: 20, videos: 5, audios: 5, total: 20, videoTotalSeconds: 30, audioTotalSeconds: null, imageBytes: 50_000_000, videoBytes: 50 * MB, audioBytes: 50_000_000, audioTotalBytes: 128 * MB },
+      types: { image: IMAGE, video: VIDEO, audio: [...WAV_MP3, "audio/aac", "audio/mp4", "audio/x-m4a", "audio/m4a"] },
       perImage: 0, billInputVideo: false, canContinue: true,
     },
     pro: {
       id: "pro", name: "Pro video", kind: "video", about: "",
-      qualities: [{ id: "720p", rate: 10 }],
+      qualities: [{ id: "720p", rate: 8 }],
       defaultQuality: "720p",
       promptMin: 1, promptMax: 20000,
       ratios: ratios("16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"), defaultRatio: "16:9",
-      duration: { min: 2, max: 45, default: 10, presets: [5, 10, 15, 30, 45], auto: -1 },
+      duration: { min: 4, max: 45, default: 10, presets: [5, 10, 15, 30, 45], auto: -1 },
       limits: { images: 20, videos: 10, audios: 10, videoTotalSeconds: 45, audioTotalSeconds: 45, clipMinSeconds: 2, imageBytes: 30_000_000, videoBytes: 50 * MB, audioBytes: 15_000_000, audioTotalBytes: 128 * MB },
       types: { image: IMAGE, video: VIDEO, audio: WAV_MP3 },
       perImage: 0, billInputVideo: true, canContinue: false,
     },
+    minimax: {
+      id: "minimax", name: "MiniMax video", kind: "video", about: "",
+      // 16-30 second videos cost twice as much per second (longFrom/longTimes)
+      qualities: [{ id: "768p", rate: 3 }, { id: "1080p", rate: 5 }],
+      defaultQuality: "768p",
+      promptMin: 1, promptMax: 5000,
+      ratios: ratios("16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"), defaultRatio: "16:9",
+      duration: { min: 4, max: 30, default: 10, presets: [5, 10, 15, 30], auto: -1, longFrom: 16, longTimes: 2 },
+      limits: { images: 9, videos: 3, audios: 3, videoTotalSeconds: 30, audioTotalSeconds: null, imageBytes: 30_000_000, videoBytes: 50 * MB, audioBytes: 15_000_000, audioTotalBytes: 45_000_000 },
+      types: { image: IMAGE, video: VIDEO, audio: WAV_MP3 },
+      perImage: 0, billInputVideo: true, canContinue: false,
+    },
+    grok: {
+      id: "grok", name: "Grok video", kind: "video", about: "",
+      qualities: [{ id: "720p", rate: 5 }, { id: "1080p", rate: 9 }],
+      defaultQuality: "720p",
+      promptMin: 1, promptMax: 4096,
+      ratios: ratios("16:9", "9:16", "1:1", "3:2", "2:3", "auto"), defaultRatio: "16:9",
+      duration: { min: 1, max: 15, default: 8, presets: [5, 8, 10, 15], auto: -1 },
+      limits: { images: 7, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      types: { image: IMAGE, video: [], audio: [] },
+      perImage: 0, billInputVideo: false, canContinue: false,
+    },
     picture: {
       id: "picture", name: "Image", kind: "image", about: "",
-      qualities: [{ id: "1K", rate: 2 }, { id: "1.5K", rate: 2 }, { id: "2K", rate: 4 }],   // credits per image
+      qualities: [{ id: "1K", rate: 2 }, { id: "1.5K", rate: 2 }, { id: "2K", rate: 3 }],   // credits per image
       defaultQuality: "1K",
       promptMin: 5, promptMax: 5000,
       // "auto" only works when editing an uploaded image
@@ -52,46 +75,52 @@
     },
     canvas: {
       id: "canvas", name: "Image Pro", kind: "image", about: "",
-      qualities: [{ id: "1K", rate: 3 }, { id: "2K", rate: 5 }],   // credits per image
+      qualities: [{ id: "1K", rate: 2 }, { id: "2K", rate: 2 }, { id: "4K", rate: 3 }],   // credits per image
       defaultQuality: "1K",
-      promptMin: 1, promptMax: 20000,
+      promptMin: 1, promptMax: 5000,
       ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "auto",
       duration: null,
+      transparent: true, // can make a transparent background
+      limits: { images: 16, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      types: { image: IMAGE, video: [], audio: [] },
+      perImage: 0, billInputVideo: false, canContinue: false,
+    },
+    flare: {
+      id: "flare", name: "Image Flare", kind: "image", about: "",
+      qualities: [{ id: "1K", rate: 2 }, { id: "2K", rate: 2 }, { id: "4K", rate: 3 }],   // credits per image
+      defaultQuality: "1K",
+      promptMin: 1, promptMax: 5000,
+      ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "auto",
+      duration: null,
+      transparent: true, // can make a transparent background
+      limits: { images: 16, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      types: { image: IMAGE, video: [], audio: [] },
+      perImage: 0, billInputVideo: false, canContinue: false,
+    },
+    sunburst: {
+      id: "sunburst", name: "Image Sunburst", kind: "image", about: "",
+      qualities: [{ id: "1K", rate: 2 }, { id: "2K", rate: 2 }, { id: "4K", rate: 3 }],   // credits per image
+      defaultQuality: "1K",
+      promptMin: 1, promptMax: 5000,
+      ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "auto",
+      duration: null,
+      transparent: true, // can make a transparent background
       limits: { images: 16, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 0, billInputVideo: false, canContinue: false,
     },
     prism: {
       id: "prism", name: "Visual AI", kind: "image", about: "",
-      qualities: [{ id: "1K", rate: 9 }, { id: "2K", rate: 9 }],   // credits per image
+      qualities: [{ id: "1K", rate: 4 }, { id: "2K", rate: 4 }],   // credits per image
       defaultQuality: "1K",
-      promptMin: 1, promptMax: 20000,
+      promptMin: 1, promptMax: 5000,
       ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "1:1",
       duration: null,
-      limits: { images: 8, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
-      types: { image: IMAGE, video: [], audio: [] },
-      perImage: 0, billInputVideo: false, canContinue: false,
-    },
-    // Priced per VIDEO: 4, 6 or 8 s cost the same.
-    veo: {
-      id: "veo", name: "Video Lite", kind: "video", about: "",
-      qualities: [{ id: "720p", rate: 16 }, { id: "1080p", rate: 18 }],   // credits per video
-      defaultQuality: "720p", perVideo: true,
-      promptMin: 1, promptMax: 5000,
-      ratios: ratios("16:9", "9:16", "auto"), defaultRatio: "16:9", autoNeedsImage: true,
-      duration: { min: 4, max: 8, step: 2, default: 8, presets: [4, 6, 8], auto: -1 },
-      // 1 image = first frame, 2 images = first and last frame
-      limits: { images: 2, videos: 0, audios: 0, videoTotalSeconds: 0, audioTotalSeconds: null, imageBytes: 10_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      limits: { images: 14, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 0, billInputVideo: false, canContinue: false,
     },
   };
-
-  // A length this model can make: inside its range, on its steps (Veo: 4, 6 or 8 s).
-  function fitDuration(D, d) {
-    const step = D.step || 1, x = Math.min(D.max, Math.max(D.min, Number.isFinite(d) ? d : D.default));
-    return Math.min(D.max, D.min + Math.round((x - D.min) / step) * step);
-  }
 
   const typicalSeconds = (model, duration) => MODELS[model]?.kind === "image" ? 40 : Math.max(60, Math.round((duration > 0 ? duration : 10) * 5));
 
@@ -104,8 +133,8 @@
     if (!(duration > 0)) throw new Error("Choose a length");
     const inputSeconds = m.billInputVideo ? videoSeconds.reduce((s, x) => s + Math.ceil(x), 0) : 0;
     const seconds = Math.ceil(duration);
-    if (m.perVideo) return { credits: q.rate, seconds, inputSeconds: 0 };
-    return { credits: (seconds + inputSeconds) * q.rate, seconds, inputSeconds };
+    const times = m.duration.longFrom && seconds >= m.duration.longFrom ? m.duration.longTimes : 1; // longer videos cost more per second
+    return { credits: (seconds + inputSeconds) * q.rate * times, seconds, inputSeconds };
   }
   // Prices as the admin edits them: { studio: {"720p": 3}, …, picture: {"1K": 2, "2K": 4, image: 1} }
   const getRates = () => Object.fromEntries(Object.values(MODELS).map((m) => [m.id, { ...Object.fromEntries(m.qualities.map((q) => [q.id, q.rate])), ...(m.hasImagePrice ? { image: m.perImage } : {}) }]));
@@ -129,9 +158,9 @@
       if (!m.duration) continue;
       const max = Math.min(b.duration.max, Math.max(b.duration.min + 1, o.maxSeconds || b.duration.max));
       m.duration.max = max;
-      m.duration.default = fitDuration(m.duration, Math.min(max, Math.max(b.duration.min, o.defaultSeconds || b.duration.default)));
+      m.duration.default = Math.min(max, Math.max(b.duration.min, o.defaultSeconds || b.duration.default));
       m.duration.presets = [...new Set([...b.duration.presets.filter((s) => s <= max), max])];
     }
   }
-  return { MODELS, BASE, quote, fitDuration, typicalSeconds, getRates, applyRates, applyCatalog };
+  return { MODELS, BASE, quote, typicalSeconds, getRates, applyRates, applyCatalog };
 });

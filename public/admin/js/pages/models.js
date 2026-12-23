@@ -3,16 +3,23 @@ import { MODELS, BASE, $, $$, esc, money } from "../core/format.js";
 import { state, stats } from "../core/state.js";
 import { charts } from "../ui/charts.js";
 
-// Cost, revenue and margin of one unit (a second or an image). Revenue uses the package price per credit.
+// What one credit earns at the cheapest pack (price ÷ credits, from admin → Home page), so every margin shown is the worst case.
+const num = (x) => Number(String(x ?? "").replace(/[^\d.]/g, "")) || 0;
+function perCredit() {
+  const st = state.data.settings, packs = (st.home?.plans || []).map((p) => num(p.price) / num(p.credits)).filter((x) => x > 0 && Number.isFinite(x));
+  return packs.length ? Math.min(...packs) : st.packageUsd / st.packageCredits;
+}
+// Cost, revenue and margin of one unit (a second or an image).
 function marginCells(id, key, price) {
-  const st = state.data.settings, cost = state.data.unitCosts[id][key] * stats().costPerCredit, revenue = price * (st.packageUsd / st.packageCredits), m = revenue > 0 ? (revenue - cost) / revenue : null;
+  const st = state.data.settings, cost = state.data.unitCosts[id][key] * stats().costPerCredit, revenue = price * perCredit(), m = revenue > 0 ? (revenue - cost) / revenue : null;
   return `<td class="num">${money(cost)}</td><td class="num">${money(revenue)}</td><td class="num ${m == null || m < 0 ? "neg" : "pos"}">${m == null ? "—" : Math.round(m * 100) + "%"}</td>`;
 }
 const toggle = (attr, on, label) => `<label class="toggle"><input type="checkbox" ${attr} ${on ? "checked" : ""} aria-label="${esc(label)}"><span class="switch"></span></label>`;
 
 function modelsForm(catalog) {
   const st = state.data.settings, off = st.modelsOff || [];
-  return `${Object.values(MODELS).map((m) => {
+  const pc = perCredit();
+  return `<section class="panel"><div class="panel-head"><div><h3>How costs and margins are worked out</h3><p>Cost = what BeatAPI charges you. Revenue = credits × ${pc.toFixed(4)}, what one credit earns at your cheapest pack (admin → Home page), so every margin shown is the lowest you can make. Rule: 1 credit covers at most $0.01 of BeatAPI cost.</p></div></div></section>${Object.values(MODELS).map((m) => {
     const c = catalog[m.id], D = BASE[m.id].duration;
     return `<section class="panel" data-model-card="${m.id}">
       <div class="model-head"><h3>${esc(c.name)}</h3><span class="tag">${esc(state.data.realNames[m.id])}</span>
@@ -20,10 +27,10 @@ function modelsForm(catalog) {
       <div class="form-grid ${D ? "g4" : ""}">
         <div class="form-row"><label>Display name</label><input class="field" data-cat="name" maxlength="2000" value="${esc(c.name)}"></div>
         <div class="form-row"><label>Description</label><input class="field" data-cat="about" maxlength="2000" value="${esc(c.about)}"></div>
-        ${D ? `<div class="form-row"><label>Max duration (s)</label><input class="field" type="number" step="1" min="${D.min + 1}" max="${D.max}" data-cat="maxSeconds" value="${c.maxSeconds}"><small>kie.ai's real range for this model: ${D.min + 1}–${D.max}s</small></div>
+        ${D ? `<div class="form-row"><label>Max duration (s)</label><input class="field" type="number" step="1" min="${D.min + 1}" max="${D.max}" data-cat="maxSeconds" value="${c.maxSeconds}"><small>BeatAPI's real range for this model: ${D.min + 1}–${D.max}s</small></div>
         <div class="form-row"><label>Default duration (s)</label><input class="field" type="number" step="1" min="${D.min}" max="${D.max}" data-cat="defaultSeconds" value="${c.defaultSeconds}"></div>` : ""}
       </div>
-      <div class="table-wrap rates"><table class="tbl"><thead><tr><th>Output</th><th>Label</th><th class="num">Price (credits / ${m.kind === "image" ? "image" : m.perVideo ? "video" : "s"})</th><th class="num">Cost</th><th class="num">Revenue</th><th class="num">Margin</th><th>Enabled</th></tr></thead><tbody>
+      <div class="table-wrap rates"><table class="tbl"><thead><tr><th>Output</th><th>Label</th><th class="num">Price (credits / ${m.kind === "image" ? "image" : "s"})</th><th class="num">Cost</th><th class="num">Revenue</th><th class="num">Margin</th><th>Enabled</th></tr></thead><tbody>
         ${Object.entries(st.rates[m.id]).map(([k, r]) => { const extra = k === "image"; return `<tr><td class="mono">${extra ? "Reference image" : esc(k)}</td>
           <td>${extra ? `<span class="dim">added per upload</span>` : `<input class="field" data-label="${esc(k)}" maxlength="2000" placeholder="${esc(k)}" value="${esc(c.labels?.[k] || k)}" aria-label="Label for ${esc(k)}">`}</td>
           <td class="num"><input class="field" type="number" step="1" min="0" max="1000000" data-rate="${m.id}|${esc(k)}" value="${r}" aria-label="Price for ${esc(k)}"></td>

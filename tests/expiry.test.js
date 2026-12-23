@@ -1,5 +1,5 @@
 // Expiry: runs the real server in this process with a clock we can move.
-Object.assign(process.env, { STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", KIE_API_KEY: "mock", MOCK_MS: "1500", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3182" });
+Object.assign(process.env, { STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", BEATAPI_API_KEY: "mock", MOCK_MS: "1500", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3182" });
 const real = Date.now; let shift = 0; Date.now = () => real() + shift;
 const path = require("path"), D = path.join(__dirname, "..") + path.sep; process.chdir(D); const store = require(D + "src/storage"), kie = require(D + "src/kie"); require(D + "server.js");
 const B = "http://localhost:3182", jar = {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
@@ -8,6 +8,8 @@ const req = async (w, m, p, b) => { const r = await fetch(B + p, { method: m, he
 (async () => {
   for (let i = 0; i < 50; i++) { try { if ((await fetch(B + "/api/health")).ok) break; } catch {} await sleep(100); }
   await req("a", "POST", "/api/admin/login", { password: "adm" });
+  // These checks were written with the main site's price table; the logic is the same here. The retail prices are checked in server.test.js.
+  await req("a", "PUT", "/api/admin/settings", { rates: { studio: { "720p": 3 }, pro: { "720p": 10 }, minimax: { "768p": 3, "1080p": 4 }, grok: { "720p": 4, "1080p": 8 }, picture: { "1K": 2, "1.5K": 2, "2K": 4, image: 1 }, canvas: { "1K": 3, "2K": 5, "4K": 8 }, flare: { "1K": 3, "2K": 5, "4K": 8 }, sunburst: { "1K": 3, "2K": 5, "4K": 8 }, prism: { "1K": 9, "2K": 9 } }, catalog: { studio: { name: "Studio Video" } } });
   {
     const crypto = require("crypto"), salt = "ab", t = Date.now();
     await store.setJSON("settings", { paused: false, defaultAllowance: 10, lowBalanceAlert: 5000, creditsPerVideo: 180, coverDays: 30, leadDays: 3, autoRetries: 2, keepMinutes: 60 });
@@ -17,7 +19,7 @@ const req = async (w, m, p, b) => { const r = await fetch(B + p, { method: m, he
     await store.saveVideo({ ...base, id: "vid_done", status: "completed", videoUrl: "https://x/v.mp4", usedVideo: true, kie: { creditsConsumed: 24 }, timestamps: { requestedAt: t - 1000, completedAt: t } }, { isNew: true });
     await store.saveVideo({ ...base, id: "vid_run", status: "generating", taskId: await kie.createTask({ ...base }), videoUrl: null, kie: {}, attemptAt: t, timestamps: { requestedAt: t, submittedAt: t, startedAt: t } }, { isNew: true });
     ok("old account signs in", (await req("o", "POST", "/api/login", { email: "old@t.co", password: "secret1" })).s === 200);
-    const m = (await req("o", "GET", "/api/me")).d; ok("old account: 0 credits until admin gives some", m.creditsLeft === 0 && m.models.length === 6 && !("videosLeft" in m), m);
+    const m = (await req("o", "GET", "/api/me")).d; ok("old account: 0 credits until admin gives some", m.creditsLeft === 0 && m.models.length === 9 && !("videosLeft" in m), m);
     let vs; for (let i = 0; i < 300; i++) { vs = (await req("o", "GET", "/api/videos")).d.videos; if (vs.every((v) => v.status === "completed")) break; await sleep(250); }
     ok("old finished and old running videos both fine", vs.length === 2 && vs.every((v) => v.status === "completed" && v.model === "studio" && v.credits === null), vs);
     const s = (await req("a", "GET", "/api/admin/snapshot")).d; ok("admin loads old data", s.users[0].credits === null && s.sales.length === 1 && s.settings.packageCredits === 12000);
@@ -60,12 +62,12 @@ const req = async (w, m, p, b) => { const r = await fetch(B + p, { method: m, he
     ok("and they can still generate", (await req("n", "POST", "/api/videos", { prompt: "still fine [ok]", model: "studio", duration: 4 })).s === 200);
     const start = Date.now(), s1 = await req("a", "POST", `/api/admin/users/${id3}/credits/adjust`, { limit: { amount: 24, unit: "hours" } }), after = Date.now();
     const c2 = s1.d.users.find((u) => u.id === id3).credits;
-    ok("admin starts 24 hours: counted from that moment", s1.s === 200 && c2.endsAt - start >= 864e5 && c2.endsAt - after <= 864e5 && c2.left === 688, { c2, start, after });
+    ok("admin starts 24 hours: counted from that moment", s1.s === 200 && c2.endsAt - start >= 864e5 && c2.endsAt - after <= 864e5 && c2.left === 696, { c2, start, after });
     ok("the change is in the activity log", s1.d.audit.some((a) => a.action === "Time limit started" && /24 hours from now/.test(a.detail)), s1.d.audit[0]);
-    shift += c2.endsAt - Date.now() - 300; ok("24 hours after starting minus 0.3 s: still there", (await req("n", "GET", "/api/me")).d.creditsLeft === 688);
+    shift += c2.endsAt - Date.now() - 300; ok("24 hours after starting minus 0.3 s: still there", (await req("n", "GET", "/api/me")).d.creditsLeft === 696);
     shift += 300; ok("exactly 24 hours after starting: 0", (await req("n", "GET", "/api/me")).d.creditsLeft === 0 && (await req("n", "GET", "/api/me")).d.creditsState === "ended");
     const s2 = await req("a", "POST", `/api/admin/users/${id3}/credits/adjust`, { noLimit: true });
-    ok("admin removes the time limit: the 688 are back and stay", s2.s === 200 && s2.d.users.find((u) => u.id === id3).credits.endsAt === null && (await req("n", "GET", "/api/me")).d.creditsLeft === 688);
+    ok("admin removes the time limit: the 696 are back and stay", s2.s === 200 && s2.d.users.find((u) => u.id === id3).credits.endsAt === null && (await req("n", "GET", "/api/me")).d.creditsLeft === 696);
     ok("End credits now still works with no time limit", (await req("a", "DELETE", `/api/admin/users/${id3}/credits`)).s === 200 && (await req("n", "GET", "/api/me")).d.creditsLeft === 0);
     ok("a limit of 0 or a wrong unit is refused", (await req("a", "POST", `/api/admin/users/${id3}/credits/adjust`, { limit: { amount: 0, unit: "hours" } })).s === 400 && (await req("a", "POST", `/api/admin/users/${id3}/credits/adjust`, { limit: { amount: 2, unit: "years" } })).s === 400);
   }

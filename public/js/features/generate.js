@@ -16,9 +16,13 @@ function updateEstimate() {
   const warn = creditsEnded() ? "No credits left" : state.me.creditsState === "none" ? "No credits yet" : "";
   const html = (warn ? `<span class="est-warn">${warn}</span>` : "") + `<span class="est-cost${p.credits > left ? " short" : ""}">Costs <b>${fmtCredits(p.credits)}</b></span>`;
   if (els.estimate.innerHTML !== html) els.estimate.innerHTML = html; // only redraw (and animate) when it really changes
+  // Not enough credits: the button looks switched off. A click still explains why (and the server refuses anyway).
+  const short = p.credits > left;
+  els.generate.classList.toggle("is-short", short);
+  els.generate.setAttribute("aria-disabled", String(short));
   els.estimate.title = (M.kind === "image"
     ? `${q.rate} per image${state.refs.image.length ? ` + ${state.refs.image.length * M.perImage} for uploaded images` : ""}`
-    : M.perVideo ? `${q.rate} credits per video, any length` : `${p.seconds}s${p.inputSeconds ? ` + ${p.inputSeconds}s of reference video` : ""} × ${q.rate} credits`) + ` · you have ${fmtN(left)} · failed ones are free`;
+    : `${p.seconds}s${p.inputSeconds ? ` + ${p.inputSeconds}s of reference video` : ""} × ${q.rate} credits`) + ` · you have ${fmtN(left)} · failed ones are free`;
 }
 function problems() {
   const out = { block: null, warn: null, action: null };
@@ -81,6 +85,7 @@ async function generate() {
       audios: state.refs.audio.map((r) => r.url),
     },
     previousVideoId: state.continueFrom?.id || null,
+    background: M.transparent && state.transparent ? "transparent" : null,
   };
 
   state.generating = true;

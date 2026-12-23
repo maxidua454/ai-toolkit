@@ -2,7 +2,7 @@
 const { spawn } = require("child_process"), assert = require("assert"), path = require("path");
 const D = path.join(__dirname, "..") + path.sep, B = "http://localhost:3181";
 const { videoSeconds } = require(D + "src/lib/media"), { buildTask } = require(D + "src/kie"), forecast = require(D + "public/admin/shared/forecast");
-const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", KIE_API_KEY: "mock", MOCK_MS: "2500", RETRY_DELAY_MS: "500", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3181" } });
+const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", BEATAPI_API_KEY: "mock", MOCK_MS: "2500", RETRY_DELAY_MS: "500", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3181" } });
 let log = ""; srv.stderr.on("data", (d) => (log += d)); srv.stdout.on("data", (d) => (log += d));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), jar = {}; let bad = 0;
 const ok = (n, c, x = "") => { if (!c) bad++; console.log(c ? "PASS" : "FAIL", n, c ? "" : JSON.stringify(x)); };
@@ -17,76 +17,112 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   ok("video length read from the file", Math.abs(videoSeconds(mp4(4.2)) - 4.2) < 0.01);
   ok("faked short header is ignored (real track is longer)", videoSeconds(mp4(1, 40)) === 40);
   ok("garbage and fragmented files: length unknown", videoSeconds(Buffer.from("hello world, not a video")) === null && videoSeconds(Buffer.concat([mp4(3), box("moof", Buffer.alloc(8))])) === null);
+  { process.env.MEDIA_BASE = "https://media.example.workers.dev"; process.env.MEDIA_KEY = require("crypto").randomBytes(32).toString("base64url");
+    const { hide, reveal } = require(D + "src/lib/mediaLinks"), real = "https://files.beatapi.io/outputs/task_abc/0.mp4", h = hide(real), h2 = hide(real, "video-1.mp4");
+    ok("hidden file links: no provider in them, same link = same token, they open back to the real one", !/beatapi|task_abc/.test(h) && h === hide(real) && h.startsWith("https://media.example.workers.dev/f/") && reveal(h) === real && reveal(h2) === real, h);
+    ok("hidden file links: a changed link is refused, others pass through", reveal(h.replace(/\/f\/(.)/, (m, c) => "/f/" + (c === "A" ? "B" : "A"))) === null && reveal("https://x/y") === "https://x/y");
+    delete process.env.MEDIA_BASE; delete process.env.MEDIA_KEY; }
   const hw = buildTask({ model: "pro", quality: "720p", prompt: "@Image1 waves at @Video2", ratio: "auto", duration: 10, images: ["https://x/i"], videos: ["https://x/v"] });
-  ok("HappyWan request matches its docs", hw.model === "happywan/video" && hw.input.resolution === "720P" && hw.input.aspect_ratio === "adaptive" && hw.input.prompt === "Image1 waves at Video2" && hw.input.duration === 10 && hw.input.reference_task_type === "reference", hw);
-  const sd = buildTask({ model: "picture", quality: "2K", prompt: "a cat", ratio: "1:1" }), se = buildTask({ model: "picture", quality: "1K", prompt: "edit", ratio: "auto", images: ["https://x/i"] });
-  ok("Seedream picks create or edit", sd.model.endsWith("text-to-image") && sd.input.size === "2K" && !sd.input.image_urls && se.model.endsWith("image-to-image") && se.input.image_urls.length === 1);
-  const gc = buildTask({ model: "canvas", quality: "2K", prompt: "a cat", ratio: "1:1" }), ge = buildTask({ model: "canvas", quality: "1K", prompt: "@Image1 edit", ratio: "auto", images: ["https://x/i"] });
-  ok("GPT Image 2 picks create or edit", gc.model === "gpt-image-2-text-to-image" && gc.input.resolution === "2K" && !gc.input.input_urls && ge.model === "gpt-image-2-image-to-image" && ge.input.input_urls.length === 1 && ge.input.prompt === "image 1 edit", { gc, ge });
-  const nb = buildTask({ model: "prism", quality: "1K", prompt: "@Image1 fuse with @Image2", ratio: "16:9", images: ["https://x/a", "https://x/b"] });
-  ok("Nano Banana Pro request matches its docs", nb.model === "nano-banana-pro" && nb.input.resolution === "1K" && nb.input.output_format === "png" && nb.input.image_input.length === 2 && nb.input.prompt === "image 1 fuse with image 2", nb);
+  ok("HappyWan request matches BeatAPI's page", hw.path === "/v1/videos/tasks" && hw.body.model === "happywan" && hw.body.resolution === "720p" && hw.body.aspect_ratio === "adaptive" && hw.body.prompt === "Image 1 waves at Video 2" && hw.body.duration === 10 && hw.body.task_type === "reference" && hw.body.reference_images.length === 1, hw);
+  const hw2 = buildTask({ model: "pro", quality: "720p", prompt: "x", ratio: "auto", duration: 5, images: ["https://x/i"] });
+  ok("HappyWan: no 'adaptive' without a reference video", !("aspect_ratio" in hw2.body), hw2);
+  const sd = buildTask({ model: "picture", quality: "1K", prompt: "a cat", ratio: "1:1" }), se = buildTask({ model: "picture", quality: "1K", prompt: "edit @Image1", ratio: "auto", images: ["https://x/i"] });
+  ok("Seedream: one model, images only when editing", sd.path === "/v1/images/tasks" && sd.body.model === "seedream-5.5" && sd.body.resolution === "1K" && !sd.body.images && se.body.images.length === 1 && se.body.prompt === "edit image 1", [sd, se]);
   const mu = buildTask({ prompt: "p", ratio: "16:9", duration: 5, images: [], previousVideo: null });
-  assert.deepStrictEqual(mu, { model: "muse/video-2-0", input: { prompt: "p", ratio: "16:9", duration: 5, resolution: "720p", nsfw_checker: false } }); ok("Studio Video request is the same as before", true);
-  const vt = buildTask({ model: "veo", quality: "1080p", prompt: "a dog", ratio: "9:16", duration: 6 }), vi = buildTask({ model: "veo", quality: "720p", prompt: "@Image1 to @Image2", ratio: "auto", duration: 8, images: ["https://x/a", "https://x/b", "https://x/c"] });
-  ok("Veo request matches kie.ai's docs (Lite, text or first/last frames)", vt.model === "veo-3-1" && vt.input.model === "veo3_lite" && vt.input.resolution === "1080p" && vt.input.duration === 6 && vt.input.aspect_ratio === "9:16" && vt.input.generation_type === "TEXT_2_VIDEO" && !vt.input.image_urls
-    && vi.input.generation_type === "FIRST_AND_LAST_FRAMES_2_VIDEO" && vi.input.image_urls.length === 2 && vi.input.aspect_ratio === "Auto" && vi.input.prompt === "image 1 to image 2", { vt, vi });
-  {
-    const { quote, MODELS, fitDuration } = require(D + "public/shared/models"), costs = require(D + "src/kie/costs");
-    ok("Veo: one price per video, 4, 6 or 8 s", [4, 6, 8].every((d) => quote({ model: "veo", quality: "720p", duration: d }).credits === 16 && quote({ model: "veo", quality: "1080p", duration: d }).credits === 18));
-    ok("Veo: our cost per video 30 / 35 kie.ai credits", [4, 6, 8].every((d) => costs.expected({ model: "veo", quality: "720p", duration: d }) === 30 && costs.expected({ model: "veo", quality: "1080p", duration: d }) === 35));
-    ok("Veo: lengths snap to 4, 6 or 8", fitDuration(MODELS.veo.duration, 5) === 6 && fitDuration(MODELS.veo.duration, 3) === 4 && fitDuration(MODELS.veo.duration, 7) === 8 && fitDuration(MODELS.veo.duration, 99) === 8);
-    ok("no loss: every Veo price covers kie.ai's cost", ["veo"].every((id) => MODELS[id].qualities.every((q) => [1, 4, 6, 8, 15].every((d) => { const dd = fitDuration(MODELS[id].duration, d); return quote({ model: id, quality: q.id, duration: dd }).credits * costs.API_PER_CREDIT >= costs.expected({ model: id, quality: q.id, duration: dd }); }))));
-  }
+  assert.deepStrictEqual(mu, { path: "/v1/videos/tasks", body: { model: "muse-video-2", prompt: "p", aspect_ratio: "16:9", duration: 5, resolution: "720p", generate_audio: true } }); ok("Muse request matches BeatAPI's page", true);
+  const mx = buildTask({ prompt: "p", ratio: "16:9", duration: 5, previousVideo: "https://x/old" });
+  ok("continuing a video = extend with the old video first", mx.body.task_type === "extend" && mx.body.reference_videos[0] === "https://x/old", mx);
+  const mm = buildTask({ model: "minimax", quality: "1080p", prompt: "@Image1 runs", ratio: "auto", duration: 20, images: ["https://x/i"] });
+  ok("MiniMax H3 request", mm.body.model === "minimax-h3" && mm.body.resolution === "1080p" && mm.body.aspect_ratio === "adaptive" && mm.body.prompt === "Image 1 runs" && mm.body.reference_images.length === 1, mm);
+  const gk = buildTask({ model: "grok", quality: "720p", prompt: "p", ratio: "3:2", duration: 8, images: ["https://x/i"] });
+  ok("Grok Imagine Video 1.5 request", gk.body.model === "grok-imagine-video-1.5" && gk.body.resolution === "720p" && gk.body.aspect_ratio === "3:2" && gk.body.reference_images.length === 1, gk);
+  const gp = buildTask({ model: "canvas", quality: "2K", prompt: "p", ratio: "auto" }), nb = buildTask({ model: "prism", quality: "1K", prompt: "p", ratio: "1:1", images: ["https://x/i"] });
+  const f4 = buildTask({ model: "flare", quality: "4K", prompt: "p @Image1", ratio: "auto", images: ["https://x/i"] }), s2 = buildTask({ model: "sunburst", quality: "2K", prompt: "p", ratio: "1:1" }), c4 = buildTask({ model: "canvas", quality: "4K", prompt: "p", ratio: "1:1" });
+  ok("GPT Image 2.5 Flare/Sunburst and GPT Image 2 4K requests", f4.path === "/v1/images/tasks" && f4.body.model === "gpt-image-2.5-flare" && f4.body.resolution === "4K" && f4.body.images.length === 1 && f4.body.prompt === "p image 1" && s2.body.model === "gpt-image-2.5-sunburst" && c4.body.resolution === "4K", [f4, s2, c4]);
+  const tb = buildTask({ model: "flare", quality: "1K", prompt: "a logo", ratio: "1:1", background: "transparent" }), tn = buildTask({ model: "prism", quality: "1K", prompt: "p", ratio: "1:1", background: "transparent" });
+  ok("transparent background: sent for GPT Image, never for models without it", tb.body.background === "transparent" && !("background" in tn.body) && !("background" in gp.body), [tb, tn]);
+  ok("GPT Image 2 and Nano Banana Pro requests", gp.body.model === "gpt-image-2" && gp.body.resolution === "2K" && nb.body.model === "nano-banana-pro" && nb.body.images.length === 1 && nb.body.output_format === "png", [gp, nb]);
+  const { quote } = require(D + "public/shared/models"), costs = require(D + "src/kie/costs");
+  ok("MiniMax: 16-30 s cost double per second, for us and the customer", quote({ model: "minimax", quality: "768p", duration: 15 }).credits === 45 && quote({ model: "minimax", quality: "768p", duration: 16 }).credits === 96 && Math.abs(costs.expected({ model: "minimax", quality: "768p", duration: 16 }) - 192) < 1e-6);
+  ok("every price leaves the $60 package profit ($0.01429 a credit at most)", Object.entries(costs.unitCosts).every(([id, r]) => Object.entries(r).every(([q, c]) => c * 0.005 <= 0.01429 * require(D + "public/shared/models").getRates()[id][q] + 1e-9)), costs.unitCosts);
 
   await until(async () => (await fetch(B + "/api/health")).ok);
   await req("a", "POST", "/api/admin/login", { password: "adm" });
+  // These checks were written with the main site's price table; the logic is the same here. The retail prices are checked in server.test.js.
+  await req("a", "PUT", "/api/admin/settings", { rates: { studio: { "720p": 3 }, pro: { "720p": 10 }, minimax: { "768p": 3, "1080p": 4 }, grok: { "720p": 4, "1080p": 8 }, picture: { "1K": 2, "1.5K": 2, "2K": 4, image: 1 }, canvas: { "1K": 3, "2K": 5, "4K": 8 }, flare: { "1K": 3, "2K": 5, "4K": 8 }, sunburst: { "1K": 3, "2K": 5, "4K": 8 }, prism: { "1K": 9, "2K": 9 } }, catalog: { studio: { name: "Studio Video" } } });
   const mk = async (n, extra = {}) => { const r = await req("a", "POST", "/api/admin/users", { name: n, email: n + "@t.co", password: "secret1", ...extra }); await req(n, "POST", "/api/login", { email: n + "@t.co", password: "secret1" }); return r.d.users.find((u) => u.name === n).id; };
   const c1 = await mk("cred"), c2 = await mk("other"), c3 = await mk("gift", { credits: 50, days: 3, usd: 0 });
   const snap = async () => (await req("a", "GET", "/api/admin/snapshot")).d, me = async (w) => (await req(w, "GET", "/api/me")).d;
-  const endOf = async (id) => (await snap()).users.find((u) => u.id === id).credits;
   const week = (id, b) => req("a", "POST", `/api/admin/users/${id}/credits`, { credits: 12000, days: 7, usd: 300, ...b });
   ok("starting a week needs the admin", (await req("cred", "POST", `/api/admin/users/${c1}/credits`, { credits: 9, days: 1, usd: 0 })).s === 401);
   ok("bad amounts refused", (await week(c1, { credits: 0 })).s === 400 && (await week(c1, { credits: 1.5 })).s === 400 && (await week(c1, { usd: -1 })).s === 400);
   const w1 = await week(c1);
   let m = await me("cred");
-  { const c = await endOf(c1); ok("week: 12,000 credits, exactly 7 days, 6 models", m.creditsLeft === 12000 && c.endsAt - c.startsAt === 7 * 864e5 && m.models.length === 6, { m, c }); }
+  const endOf = async (id) => (await snap()).users.find((u) => u.id === id).credits;
+  { const c = await endOf(c1); ok("week: 12,000 credits, exactly 7 days, 9 models", m.creditsLeft === 12000 && c.endsAt - c.startsAt === 7 * 864e5 && m.models.length === 9, { m, c }); }
+  ok("the customer gets no end time at all, only credits and a state", m.creditsState === "active" && !/endsAt|EndAt|startsAt|expire/i.test(JSON.stringify(m)), m);
   ok("double click on Start: one week, one sale", (await week(c1)).s === 409 && (await snap()).sales.filter((x) => x.userId === c1).length === 1);
   { const x = w1.d.sales.find((q) => q.userId === c1); ok("sale recorded at $300", x.usd === 300 && x.credits === 12000); }
   m = await me("gift"); { const c = await endOf(c3); ok("new user can start with credits (50 for 3 days)", m.creditsLeft === 50 && c.endsAt - c.startsAt === 3 * 864e5, { m, c }); }
   m = await me("other"); ok("user without credits: 0, clear refusal", m.creditsLeft === 0 && m.creditsState === "none" && (await req("other", "POST", "/api/videos", { prompt: "hello", duration: 5 })).s === 402, m);
 
+  // how long credits last: any unit, counted from the moment it is saved, or an exact end time
+  {
+    const give = async (b) => { const n = "t" + Math.random().toString(36).slice(2, 8), id = await mk(n); const r = await req("a", "POST", `/api/admin/users/${id}/credits`, { credits: 100, usd: 0, ...b }); return { s: r.s, d: r.d, c: r.d.users?.find((u) => u.id === id)?.credits, n }; };
+    let g = await give({ amount: 24, unit: "hours" });
+    ok("ready option: 24 hours = exactly 86,400,000 ms from the moment it was saved", g.s === 200 && g.c.endsAt - g.c.startsAt === 24 * 3600e3 && g.c.length === "24 hours", g.c);
+    ok("activity log and sale say \"24 hours\" and the exact end in UTC", g.d.audit[0].detail.includes("100 credits for 24 hours · ends ") && g.d.audit[0].detail.includes(" UTC") && g.d.sales.at(-1).length === "24 hours", g.d.audit[0]);
+    g = await give({ amount: 90, unit: "minutes" }); ok("90 minutes", g.s === 200 && g.c.endsAt - g.c.startsAt === 90 * 60e3);
+    g = await give({ amount: 2, unit: "weeks" }); ok("2 weeks", g.s === 200 && g.c.endsAt - g.c.startsAt === 14 * 864e5);
+    g = await give({ amount: 1, unit: "months" });
+    { const s = new Date(g.c.startsAt), e = new Date(g.c.endsAt); ok("1 month = same day and time next month (calendar month)", g.s === 200 && e.getUTCHours() === s.getUTCHours() && e.getUTCMinutes() === s.getUTCMinutes() && e.getUTCSeconds() === s.getUTCSeconds() && (e.getUTCMonth() - s.getUTCMonth() + 12) % 12 === 1, { s, e }); }
+    const at = Date.now() + 5 * 3600e3 + 1234; g = await give({ endsAt: at }); ok("exact end time (to the millisecond)", g.s === 200 && g.c.endsAt === at, g.c);
+    ok("too short, too long, wrong unit, not a whole number: refused", (await give({ endsAt: Date.now() + 20e3 })).s === 400 && (await give({ amount: 3, unit: "years" })).s === 400 && (await give({ amount: 1.5, unit: "hours" })).s === 400 && (await give({ amount: 800, unit: "days" })).s === 400);
+    g = await give({ days: 2 }); ok("old forms with days still work", g.c.endsAt - g.c.startsAt === 2 * 864e5);
+  }
   const gen = (w, b) => req(w, "POST", "/api/videos", { prompt: "test prompt [ok]", ...b });
   const done = (id) => until(async () => { const v = (await snap()).videos.find((x) => x.id === id); return ["completed", "failed"].includes(v.status) && v; });
   const jobs = [
-    ["Studio 30s = 90", { model: "studio", duration: 30 }, 90, 180],
-    ["HappyWan 720p 10s = 100", { model: "pro", quality: "720p", duration: 10 }, 100, 200],
-    ["HappyWan 720p 45s = 450", { model: "pro", quality: "720p", duration: 45 }, 450, 900],
-    ["Seedream 1K = 2", { model: "picture", quality: "1K" }, 2, 3.6],
-    ["Seedream 1.5K = 2", { model: "picture", quality: "1.5K" }, 2, 3.6],
-    ["Seedream 2K = 4", { model: "picture", quality: "2K" }, 4, 6.3],
-    ["GPT Image 2 1K = 3", { model: "canvas", quality: "1K" }, 3, 6],
-    ["GPT Image 2 2K = 5", { model: "canvas", quality: "2K" }, 5, 10],
-    ["Nano Banana Pro 1K = 9", { model: "prism", quality: "1K" }, 9, 18],
-    ["Nano Banana Pro 2K = 9", { model: "prism", quality: "2K" }, 9, 18],
+    ["Studio 30s = 90", { model: "studio", duration: 30 }, 90, 60],
+    ["HappyWan 720p 5s = 50", { model: "pro", quality: "720p", duration: 5 }, 50, 70.6],
+    ["HappyWan 720p 45s = 450", { model: "pro", quality: "720p", duration: 45 }, 450, 635.4],
+    ["Seedream 1K = 2", { model: "picture", quality: "1K" }, 2, 2.98],
+    ["Seedream 1.5K = 2", { model: "picture", quality: "1.5K" }, 2, 2.98],
+    ["Seedream 2K = 4", { model: "picture", quality: "2K" }, 4, 5.28],
+    ["GPT Image 2 1K = 3", { model: "canvas", quality: "1K" }, 3, 2.6],
+    ["GPT Image 2 2K = 5", { model: "canvas", quality: "2K" }, 5, 4],
+    ["Nano Banana Pro 1K = 9", { model: "prism", quality: "1K" }, 9, 7.8],
+    ["Nano Banana Pro 2K = 9", { model: "prism", quality: "2K" }, 9, 7.8],
   ];
   const started = await Promise.all(jobs.map(([, b, credits]) => gen("cred", { ...b, credits })));
   ok("all ten start", started.every((r) => r.s === 200), started.map((r) => r.d.error));
-  m = await me("cred"); ok("credits are reserved at once (674)", m.creditsLeft === 12000 - 674, m.creditsLeft);
+  m = await me("cred"); ok("credits are reserved at once (624)", m.creditsLeft === 12000 - 624, m.creditsLeft);
   const ends = await Promise.all(started.map((r) => done(r.d.id)));
   jobs.forEach(([n, , credits, api], i) => ok(n, ends[i].status === "completed" && ends[i].credits === credits && Math.abs(ends[i].kie.creditsConsumed - api) < 0.01, ends[i]));
+  const nw = [["MiniMax H3 768p 10s = 30", { model: "minimax", quality: "768p", duration: 10 }, 30, 60], ["MiniMax H3 1080p 20s = 160 (double after 15 s)", { model: "minimax", quality: "1080p", duration: 20 }, 160, 376], ["Grok Imagine 1.5 720p 8s = 32", { model: "grok", quality: "720p", duration: 8 }, 32, 80]];
+  const st2 = await Promise.all(nw.map(([, b, credits]) => gen("cred", { ...b, credits })));
+  const en2 = await Promise.all(st2.map((r) => done(r.d.id)));
+  nw.forEach(([n, , credits, api], i) => ok(n, st2[i].s === 200 && en2[i].status === "completed" && en2[i].credits === credits && Math.abs(en2[i].kie.creditsConsumed - api) < 0.01, [st2[i].d, en2[i]]));
+  const extra = nw.reduce((t, x) => t + x[2], 0), extraCost = nw.reduce((t, x) => t + x[3], 0);
   let s = await snap(), u = s.users.find((x) => x.id === c1);
-  ok("success keeps the charge; real cost tracked", u.credits.left === 11326 && Math.abs(u.credits.cost - 1345.5) < 0.01, u.credits);
-  ok("all 10 counted as made, even when finishing together", u.videosMade === 10, u.videosMade);
+  ok("success keeps the charge; real cost tracked", u.credits.left === 11376 - extra && Math.abs(u.credits.cost - 799.44 - extraCost) < 0.01, u.credits);
+  ok("all 13 counted as made, even when finishing together", u.videosMade === 13, u.videosMade);
+  { const id = ends[3].id, d1 = await req("cred", "DELETE", `/api/videos/${id}`), list = (await req("cred", "GET", "/api/videos")).d.videos;
+    ok("customer deletes a finished one: gone from their page, kept in admin", d1.s === 200 && !list.some((x) => x.id === id) && (await snap()).videos.some((x) => x.id === id), [d1, list.length]);
+    ok("deleting it again: not found", (await req("cred", "DELETE", `/api/videos/${id}`)).s === 404); }
+  { const h = (await req("cred", "GET", "/api/history")).d, raw = JSON.stringify(h).toLowerCase();
+    ok("history: every generation incl. deleted, plan numbers, statuses", h.items.length >= 13 && h.items.some((x) => x.id === ends[3].id && x.deleted) && h.plan && h.plan.left === (await me("cred")).creditsLeft && h.items.every((x) => ["queued", "processing", "completed", "failed"].includes(x.status)), h.plan);
+    ok("history: no provider, cost or end date in it", !/beatapi|kie|expectedcost|costtime|endsat|expires/.test(raw)); }
   ok("customer sees no provider task id or cost", !/task|kie|expectedCost|periodId/i.test(Object.keys(started[0].d).join()), Object.keys(started[0].d));
 
   // failures
   const f = await gen("cred", { prompt: "x [fail-always]", model: "pro", quality: "720p", duration: 10 });
-  ok("reserved while failing", (await me("cred")).creditsLeft === 11326 - 100);
-  const fv = await done(f.d.id); ok("failed 3 times, then refunded once", fv.status === "failed" && fv.attempts.length === 3 && (await me("cred")).creditsLeft === 11326);
+  ok("reserved while failing", (await me("cred")).creditsLeft === 11376 - extra - 100);
+  const fv = await done(f.d.id); ok("failed 3 times, then refunded once", fv.status === "failed" && fv.attempts.length === 3 && (await me("cred")).creditsLeft === 11376 - extra);
   const r1 = await gen("cred", { prompt: "y [fail-once]", model: "studio", duration: 10 }); await done(r1.d.id);
-  ok("failed once, retried, charged once", (await me("cred")).creditsLeft === 11326 - 30);
+  ok("failed once, retried, charged once", (await me("cred")).creditsLeft === 11376 - extra - 30);
   const k = { prompt: "same click [ok]", model: "studio", duration: 10, requestKey: "kk" }, [a1, a2] = await Promise.all([gen("cred", k), gen("cred", k)]); const a3 = await gen("cred", k);
-  ok("same click three times: one video, one charge", a3.s === 200 && [a1, a2].some((x) => x.s === 200) && (await me("cred")).creditsLeft === 11326 - 60, [a1.s, a2.s, a3.s]);
+  ok("same click three times: one video, one charge", a3.s === 200 && [a1, a2].some((x) => x.s === 200) && (await me("cred")).creditsLeft === 11376 - extra - 60, [a1.s, a2.s, a3.s]);
   await done(a3.d.id);
 
   // rules
@@ -107,11 +143,6 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   ok("unreadable or too long reference refused", (await gen("cred", { model: "pro", duration: 5, references: { videos: [junk.url] } })).s === 400 && (await gen("cred", { model: "pro", duration: 5, references: { videos: [long.url] } })).s === 400);
   const wrong = await gen("cred", { model: "pro", duration: 5, references: { images: [v42.url] } }); ok("a video can't be passed off as a free image", wrong.s === 400);
   await done(ed.d.id);
-  {
-    const vv = await gen("cred", { model: "veo", quality: "1080p", duration: 5 });
-    ok("Veo 1080p: 5s becomes 6s, 18 credits", vv.s === 200 && vv.d.credits === 18 && vv.d.duration === 6, vv.d);
-    const ve = await done(vv.d.id); ok("its real cost is covered", ve.kie.creditsConsumed <= 36, ve.kie);
-  }
 
   // not enough / many at once
   const burst = await Promise.all(Array.from({ length: 8 }, (_, i) => gen("other", { prompt: `b${i} [ok]`, model: "studio", duration: 10 })));
@@ -125,7 +156,7 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   await req("a", "POST", `/api/admin/users/${c1}/credits/adjust`, { amount: 500 }); ok("add 500", (await me("cred")).creditsLeft === before + 500);
   await req("a", "POST", `/api/admin/users/${c1}/credits/adjust`, { mode: "remove", amount: 200 }); ok("remove 200", (await me("cred")).creditsLeft === before + 300);
   ok("can't remove more than is left", (await req("a", "POST", `/api/admin/users/${c1}/credits/adjust`, { mode: "remove", amount: 99999 })).s === 400);
-  ok("give back works once", (await req("a", "POST", `/api/admin/videos/${started[1].d.id}/give-back`)).s === 200 && (await req("a", "POST", `/api/admin/videos/${started[1].d.id}/give-back`)).s === 400 && (await me("cred")).creditsLeft === before + 400);
+  ok("give back works once", (await req("a", "POST", `/api/admin/videos/${started[1].d.id}/give-back`)).s === 200 && (await req("a", "POST", `/api/admin/videos/${started[1].d.id}/give-back`)).s === 400 && (await me("cred")).creditsLeft === before + 350);
 
   // renew while one is still running: its refund belongs to the old week
   const late = await gen("cred", { prompt: "late [policy]", model: "studio", duration: 30 });
@@ -138,6 +169,8 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
   s = await snap(); await req("a", "PUT", "/api/admin/settings", { ...s.settings, modelsOff: [] }); ok("admin turns it on again", (await me("cred")).models.includes("picture"));
   const legacySave = await req("a", "PUT", "/api/admin/settings", { paused: false, defaultAllowance: 10, lowBalanceAlert: 5000, creditsPerVideo: 180, keepMinutes: 60, autoRetries: 2 });
   ok("other settings keep the package", legacySave.d.settings.packageCredits === 12000 && Array.isArray(legacySave.d.settings.modelsOff));
+  ok("package default is no time limit", legacySave.d.settings.packageUnit === "never" && !("packageDays" in legacySave.d.settings), legacySave.d.settings);
+  { const r = await req("a", "PUT", "/api/admin/settings", { packageAmount: 3, packageUnit: "days" }); ok("package length can be any amount and unit", r.d.settings.packageAmount === 3 && r.d.settings.packageUnit === "days"); const nv = await req("a", "PUT", "/api/admin/settings", { packageAmount: 24, packageUnit: "never" }); ok("package can be set back to no time limit", nv.d.settings.packageUnit === "never"); }
 
   // admin: everything else
   const adj = (b) => req("a", "POST", `/api/admin/users/${c1}/credits/adjust`, b), left0 = (await me("cred")).creditsLeft;
@@ -160,7 +193,20 @@ const mp4 = (sec, track = sec) => Buffer.concat([box("ftyp", Buffer.from("isom00
 
   // expiry: move the server's clock past the end by using a forecast-free direct check
   const p = forecast.plan({ settings: {}, kie: { balance: 1080 }, users: [{ id: "g", status: "active", credits: { left: 12000, expired: false } }], videos: [] });
-  ok("planner: 12,000 credits need 24,000 at kie.ai → top up now", p.needed === 24000 && p.missing === 22920 && p.status === "now" && p.amount === 23000, p);
+  ok("planner: 12,000 credits need 24,000 API credits ($120) → top up now", p.needed === 24000 && p.missing === 22920 && p.status === "now" && p.amount === 23000, p);
   const p2 = forecast.plan({ settings: {}, kie: { balance: 1080 }, users: [{ id: "g", status: "active" }, { id: "x", status: "active", credits: { left: 0, expired: true } }], videos: [] }); ok("planner: nobody has credits = nothing needed", p2.needed === 0 && p2.status === "ok");
+  // ── retail prices: 1 credit covers at most $0.01 of BeatAPI cost, and every pack keeps 40%+ gross margin
+  {
+    const fresh = (m) => { delete require.cache[require.resolve(D + m)]; return require(D + m); };
+    const M = fresh("public/shared/models"), costs = fresh("src/kie/costs"), H = fresh("public/shared/home");
+    const rates = M.getRates(), want = { studio: { "720p": 1 }, pro: { "720p": 8 }, minimax: { "768p": 3, "1080p": 5 }, grok: { "720p": 5, "1080p": 9 }, picture: { "1K": 2, "1.5K": 2, "2K": 3, image: 1 }, canvas: { "1K": 2, "2K": 2, "4K": 3 }, flare: { "1K": 2, "2K": 2, "4K": 3 }, sunburst: { "1K": 2, "2K": 2, "4K": 3 }, prism: { "1K": 4, "2K": 4 } };
+    ok("retail prices are the agreed table (Seedance 1/s, HappyWan 8/s, MiniMax 3/5, Grok 5/9, Seedream 2/2/3 +1, GPT 2/2/3, Nano Banana 4)", JSON.stringify(rates) === JSON.stringify(want), rates);
+    ok("every price covers BeatAPI's cost at $0.01 a credit", Object.entries(costs.unitCosts).every(([id, r]) => Object.entries(r).every(([q, c]) => c * 0.005 <= rates[id][q] * 0.01 + 1e-9)), costs.unitCosts);
+    ok("every price is the lowest whole credit that does (no overcharging)", JSON.stringify(costs.minRates) === JSON.stringify(rates), costs.minRates);
+    ok("MiniMax: over 15 s the price per second doubles (768p 16 s = 96, 1080p 30 s = 300)", M.quote({ model: "minimax", quality: "768p", duration: 15 }).credits === 45 && M.quote({ model: "minimax", quality: "768p", duration: 16 }).credits === 96 && M.quote({ model: "minimax", quality: "1080p", duration: 30 }).credits === 300);
+    ok("Seedream: each uploaded image adds 1 credit", M.quote({ model: "picture", quality: "2K", images: 3 }).credits === 6);
+    const packs = H.DEFAULT_HOME.plans.map((p) => ({ n: p.name, perCredit: H.num(p.price) / H.num(p.credits) }));
+    ok("every pack keeps at least 40% gross margin at the highest possible cost", packs.every((p) => (p.perCredit - 0.01) / p.perCredit >= 0.399), packs);
+  }
   console.log(bad ? bad + " FAILED" : "all credit tests passed"); srv.kill(); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("TEST ERROR", e.stack, "\n", log.slice(-1500)); srv.kill(); process.exit(1); });

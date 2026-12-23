@@ -2,7 +2,7 @@
 const { spawn } = require("child_process"); const path = require("path"), fs = require("fs");
 const D = path.join(__dirname, "..") + path.sep, OUT = path.join(require("os").tmpdir(), "studio-tests"), B = "http://localhost:3177";
 fs.mkdirSync(OUT, { recursive: true });
-const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", KIE_API_KEY: "mock", MOCK_MS: "4000", RETRY_DELAY_MS: "1000", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3177" } });
+const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", BEATAPI_API_KEY: "mock", MOCK_MS: "4000", RETRY_DELAY_MS: "1000", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3177" } });
 let log = ""; srv.stderr.on("data", (d) => (log += d)); srv.stdout.on("data", (d) => (log += d));
 const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=9377", `--user-data-dir=${path.join(OUT, "cpf-" + Date.now())}`, "--window-size=1440,900", "--no-first-run", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,6 +14,8 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
 (async () => {
   await until(async () => (await fetch(B + "/api/health")).ok);
   await req("a", "POST", "/api/admin/login", { password: "adm" });
+  // These checks were written with the main site's price table; the logic is the same here. The retail prices are checked in server.test.js.
+  await req("a", "PUT", "/api/admin/settings", { rates: { studio: { "720p": 3 }, pro: { "720p": 10 }, minimax: { "768p": 3, "1080p": 4 }, grok: { "720p": 4, "1080p": 8 }, picture: { "1K": 2, "1.5K": 2, "2K": 4, image: 1 }, canvas: { "1K": 3, "2K": 5, "4K": 8 }, flare: { "1K": 3, "2K": 5, "4K": 8 }, sunburst: { "1K": 3, "2K": 5, "4K": 8 }, prism: { "1K": 9, "2K": 9 } }, catalog: { studio: { name: "Studio Video" } } });
   const mk = async (email) => { const r = await req("a", "POST", "/api/admin/users", { name: email, email, password: "secret1", credits: 100, days: 7, usd: 0 }); return r.d.users.find((u) => u.email === email).id; };
   const uidA = await mk("a@t.co"); await mk("b@t.co");
   await req("u", "POST", "/api/login", { email: "a@t.co", password: "secret1" });

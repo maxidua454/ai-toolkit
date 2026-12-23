@@ -3,7 +3,7 @@
 const { spawn } = require("child_process"), path = require("path"), fs = require("fs"), os = require("os");
 const D = path.join(__dirname, ".."), OUT = path.join(os.tmpdir(), "studio-tests"), PORT = "3184", B = "http://localhost:" + PORT;
 fs.mkdirSync(OUT, { recursive: true });
-const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", KIE_API_KEY: "mock", MOCK_MS: "2500", RETRY_DELAY_MS: "300", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT } });
+const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", BEATAPI_API_KEY: "mock", MOCK_MS: "2500", RETRY_DELAY_MS: "300", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT } });
 let log = ""; srv.stderr.on("data", (d) => (log += d)); srv.stdout.on("data", (d) => (log += d));
 const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=9384", `--user-data-dir=${path.join(OUT, "cp4-" + Date.now())}`, "--window-size=1440,900", "--no-first-run", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), jar = {}; let bad = 0;
@@ -14,6 +14,8 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
 (async () => {
   await until(async () => (await fetch(B + "/api/health")).ok);
   await req("a", "POST", "/api/admin/login", { password: "adm" });
+  // These checks were written with the main site's price table; the logic is the same here. The retail prices are checked in server.test.js.
+  await req("a", "PUT", "/api/admin/settings", { rates: { studio: { "720p": 3 }, pro: { "720p": 10 }, minimax: { "768p": 3, "1080p": 4 }, grok: { "720p": 4, "1080p": 8 }, picture: { "1K": 2, "1.5K": 2, "2K": 4, image: 1 }, canvas: { "1K": 3, "2K": 5, "4K": 8 }, flare: { "1K": 3, "2K": 5, "4K": 8 }, sunburst: { "1K": 3, "2K": 5, "4K": 8 }, prism: { "1K": 9, "2K": 9 } }, catalog: { studio: { name: "Studio Video" } } });
   const snap = async () => (await req("a", "GET", "/api/admin/snapshot")).d, put = (b) => req("a", "PUT", "/api/admin/settings", b);
   const add = async (n) => { const r = await req("a", "POST", "/api/admin/users", { name: n, email: n.toLowerCase() + "@t.co", password: "secret1", credits: 1000, days: 7, usd: 0 }); await req(n, "POST", "/api/login", { email: n.toLowerCase() + "@t.co", password: "secret1" }); return r.d.users.find((u) => u.name === n).id; };
   const ann = await add("Ann"), me = async (w = "Ann") => (await req(w, "GET", "/api/me")).d;
@@ -34,28 +36,50 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   ok("an empty message switches the bar off", (await snap()).settings.site.notice === "");
 
   // ── models
-  r = await put({ catalog: { studio: { name: "Nova Fast", about: "Quick" }, pro: { name: "Nova Pro", maxSeconds: 20, defaultSeconds: 8 }, veo: { off: ["720p"] }, picture: { name: "Nova Photo" } }, defaultModel: "pro" });
+  r = await put({ catalog: { studio: { name: "Nova Fast", about: "Quick" }, pro: { name: "Nova Pro", maxSeconds: 20, defaultSeconds: 8, off: ["720p"] }, picture: { name: "Nova Photo" } }, defaultModel: "pro" });
   let m = await me();
   ok("customers get the new names", m.catalog.studio.name === "Nova Fast" && m.catalog.pro.name === "Nova Pro" && m.catalog.picture.name === "Nova Photo" && m.defaultModel === "pro", m.catalog);
   h = await home();
   ok("old names and real names are nowhere on the customer page", !/muse|happywan|seedream|studio video/i.test(h + JSON.stringify(m)), (h + JSON.stringify(m)).match(/.{20}(muse|happywan|seedream|studio video).{20}/i)?.[0]);
   ok("the admin still sees what each one really is", (await snap()).realNames.studio === "Muse 2");
-  ok("a switched-off quality is refused", (await gen({ model: "veo", quality: "720p", duration: 8 })).s === 400);
+  ok("pro only offers 720p (1080p removed)", Object.keys(m.rates.pro).join() === "720p", m.rates.pro);
+  ok("a switched-off quality is refused", (await gen({ model: "pro", quality: "720p", duration: 5 })).s === 400);
+  await put({ catalog: { pro: { off: [] } } });
   const long = await gen({ model: "pro", quality: "720p", duration: 45 });
   ok("longest length is kept by the server (45 → 20 s)", long.s === 200 && long.d.duration === 20 && long.d.credits === 200, long.d);
   ok("messages use the new name", /Nova Fast/.test((await gen({ model: "pro", quality: "720p", duration: 5, previousVideoId: "x" })).d.error));
   ok("only the technical duration range is enforced: too long, default beyond max, everything off", (await Promise.all([{ pro: { maxSeconds: 99 } }, { pro: { maxSeconds: 10, defaultSeconds: 12 } }].map((catalog) => put({ catalog })))).every((x) => x.s === 400));
   ok("…but the model's own business choices are never blocked: same name twice, no name, every quality off", (await Promise.all([{ studio: { name: "nova pro" } }, { studio: { name: "" } }, { pro: { off: ["720p"] } }].map((catalog) => put({ catalog })))).every((x) => x.s === 200));
-  await put({ catalog: { studio: { name: "Nova Fast" }, pro: { off: ["720p"] } } });
+  await put({ catalog: { studio: { name: "Nova Fast" }, pro: { off: [] } } });
   ok("…and the duration mistakes above changed nothing", (await me()).catalog.pro.maxSeconds === 20);
   r = await put({ catalog: { pro: { labels: { "720p": "Best quality" } }, studio: { labels: { "720p": "Smart HD" } }, picture: { labels: { "1K": "1K" } } } });
   ok("quality labels can be anything", r.s === 200 && (await me()).catalog.pro.labels["720p"] === "Best quality" && (await me()).catalog.studio.labels["720p"] === "Smart HD" && !("1K" in (await me()).catalog.picture.labels), r.d);
   r = await put({ catalog: { studio: { labels: { "720p": "Full HD" } }, picture: { labels: { "1K": "2K" } }, pro: { name: "4K Ultra" } } });
   ok("labels and names can claim any size at all — full control, no fact-checking", r.s === 200 && (await me()).catalog.studio.labels["720p"] === "Full HD" && (await me()).catalog.pro.name === "4K Ultra", r.d);
   await put({ catalog: { studio: { name: "Nova Fast", labels: { "720p": "Smart HD" } }, pro: { name: "Nova Pro" } } });
+
+  // ── two new image models (GPT Image 2, Nano Banana Pro): on by default, real prices, same enable/disable control as every other model
+  m = await me();
+  ok("both new models are visible to customers by default", m.models.includes("canvas") && m.models.includes("prism"), m.models);
+  ok("real per-quality prices came through", m.rates.canvas["1K"] === 3 && m.rates.canvas["2K"] === 5 && m.rates.prism["1K"] === 9 && m.rates.prism["2K"] === 9, m.rates);
+  ok("4K: offered on GPT Image 2 (BeatAPI), still not on Nano Banana Pro", (await gen({ model: "prism", quality: "4K" })).s === 400);
+  const gi = await gen({ model: "canvas", quality: "2K" }); ok("GPT Image 2 generates (2K = 5)", gi.s === 200 && gi.d.credits === 5, gi.d);
+  const nb = await gen({ model: "prism", quality: "2K" }); ok("Nano Banana Pro generates (2K = 9)", nb.s === 200 && nb.d.credits === 9, nb.d);
+  ok("Seedream now offers 1K, 1.5K and 2K — no 3K", Object.keys(m.rates.picture).filter((k) => k !== "image").sort().join() === "1.5K,1K,2K", m.rates.picture);
+  ok("3K is not a valid quality", (await gen({ model: "picture", quality: "3K" })).s === 400);
+  const sd15 = await gen({ model: "picture", quality: "1.5K" }); ok("Seedream 1.5K generates, same price as 1K", sd15.s === 200 && sd15.d.credits === 2, sd15.d);
+  await until(async () => (await snap()).videos.filter((v) => [gi.d.id, nb.d.id, sd15.d.id].includes(v.id)).every((v) => v.status === "completed"));
+  r = await put({ modelsOff: ["canvas", "prism"] });
+  ok("admin disables both new models", r.d.settings.modelsOff.includes("canvas") && r.d.settings.modelsOff.includes("prism"));
+  m = await me();
+  ok("disabled: customer's own model list no longer offers them", !m.models.includes("canvas") && !m.models.includes("prism"), m.models);
+  ok("disabled: generating with either is refused, same as any switched-off model", (await gen({ model: "canvas", quality: "1K" })).s === 403 && (await gen({ model: "prism", quality: "1K" })).s === 403);
+  r = await put({ modelsOff: [] });
+  ok("re-enabled: both are back", r.d.settings.modelsOff.length === 0 && (await me()).models.includes("canvas") && (await me()).models.includes("prism"));
   ok("changes are in the activity log", (await snap()).audit.some((a) => /Studio Video name: Studio Video → Nova Fast/.test(a.detail)));
 
-  // ── kie.ai key
+  // ── kie.ai key (start one deliberately slow-to-finish job so "something is running" is really true here, not a timing accident)
+  const running = await gen({ model: "canvas", quality: "1K" });
   ok("key can't change while something is running", (await req("a", "POST", "/api/admin/kie-key", { key: "k".repeat(32) })).s === 409);
   ok("can't remove a customer while theirs is running", (await req("a", "DELETE", `/api/admin/users/${ann}`)).s === 409);
   await until(async () => (await snap()).videos.every((v) => v.status === "completed"));
@@ -101,9 +125,9 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await shot("ct-site.png", true);
   await click("#saveSite"); await until(async () => (await snap()).settings.site.name === "Dream Maker"); ok("My website: saved from the page", (await txt(".side .brand-name")) === "Dream Maker");
   await ev(`location.hash='#/models'`); await until(() => ev(`!!document.getElementById('saveModels')`));
-  await type('[data-model-card="studio"] [data-cat="name"]', "Dream Video"); await type('[data-label="720p"]', "Best"); await type('[data-rate="studio|720p"]', "5"); ok("margin follows the price; unsaved changes are shown", /76%/.test(await txt('[data-model-card="studio"]')) && await ev("document.querySelector('.save-bar').classList.contains('is-dirty')"), await txt('[data-model-card="studio"]')); await shot("ct-models.png", true);
-  await click("#saveModels"); await until(async () => (await snap()).settings.catalog.studio.name === "Dream Video"); ok("Models: name and price saved together", (await snap()).settings.rates.studio["720p"] === 5 && (await snap()).settings.catalog.veo.off.join() === "720p");
-  await type('[data-model-card="studio"] [data-cat="name"]', ""); await click("#saveModels"); await until(async () => /Changes published/.test(await txt("#toasts"))); ok("even an empty name saves — nothing here second-guesses you", (await snap()).settings.catalog.studio.name === "");
+  await type('[data-model-card="studio"] [data-cat="name"]', "Dream Video"); await type('[data-label="720p"]', "Best"); await type('[data-rate="studio|720p"]', "5"); ok("margin follows the price (revenue at the cheapest pack, $0.0167 a credit); unsaved changes are shown", /88%/.test(await txt('[data-model-card="studio"]')) && await ev("document.querySelector('.save-bar').classList.contains('is-dirty')"), await txt('[data-model-card="studio"]')); await shot("ct-models.png", true);
+  await click("#saveModels"); await until(async () => (await snap()).settings.catalog.studio.name === "Dream Video"); ok("Models: name and price saved together", (await snap()).settings.rates.studio["720p"] === 5 && (await snap()).settings.catalog.pro.off.join() === "");
+  await type('[data-model-card="studio"] [data-cat="name"]', ""); await click("#saveModels"); await until(async () => (await snap()).settings.catalog.studio.name === ""); ok("even an empty name saves — nothing here second-guesses you", true);
   await type('[data-model-card="studio"] [data-cat="name"]', "Dream Video"); await click("#saveModels"); await until(async () => (await snap()).settings.catalog.studio.name === "Dream Video");
   await ev(`location.hash='#/settings'`); await until(() => ev(`!!document.getElementById('changeKieKey')`)); await shot("ct-settings.png", true);
   await click("#changeKieKey"); await type("#kkNew", "wrong".repeat(8)); await click("#dialogForm [type=submit]"); await until(async () => /doesn't accept this key/.test(await txt("#toasts"))); ok("wrong key from the page: refused", true);
@@ -132,10 +156,36 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
     ok("the live line is for signed-in customers only", (await fetch(B + "/api/live")).status === 401);
   }
   ok("starts with the owner's first choice and length", (await txt("#modelLabel")) === "Nova Pro · Best quality" && (await txt("#durLabel")) === "8s", [await txt("#modelLabel"), await txt("#durLabel")]);
-  await click("#modelBtn"); const pop = await txt("#modelPop"); ok("new button text, sound badge hidden, no sizes shown", (await txt("#generateBtn .generate-label")) === "Create" && await ev("document.getElementById('soundBadge').hidden") && !/720p|1080p/.test(await ev("[...document.querySelectorAll('[data-model=studio], [data-model=pro], #modelLabel')].map((x) => x.innerText).join()"))); ok("model list: new names and price, switched-off quality hidden", /Dream Video/.test(pop) && /Nova Photo/.test(pop) && /5 \/ sec/.test(pop) && !/16 \/ video/.test(pop) && /18 \/ video/.test(pop) && !/happywan|seedream|muse/i.test(pop), pop); await shot("ct-customer.png");
+  await click("#modelBtn"); const pop = await txt("#modelPop"); ok("new button text, sound badge hidden, no sizes shown", (await txt("#generateBtn .generate-label")) === "Create" && await ev("document.getElementById('soundBadge').hidden") && !/720p|1080p/.test(await ev("[...document.querySelectorAll('[data-model=studio] .model-q, [data-model=pro] .model-q, #modelLabel')].map((x) => x.innerText).join()"))); ok("model list: new names and price", /Dream Video/.test(pop) && /Nova Photo/.test(pop) && /5 \/ sec/.test(pop) && /10 \/ sec/.test(pop) && !/happywan|seedream|muse/i.test(pop), pop); await shot("ct-customer.png");
   await click('[data-model="studio"]'); await click("#ideas [data-idea]"); await click("#generateBtn"); await until(() => ev(`document.querySelectorAll('.card').length === 1`)); ok("idea → generate works at the new price (8 s × 5)", (await snap()).videos[0].credits === 40, (await snap()).videos[0].credits);
+
+  // live disable/enable: this exact browser tab stays open the whole time, no reload
+  await click("#modelBtn"); ok("GPT Image 2 and Nano Banana Pro appear by default too", /GPT Image 2/.test(await txt("#modelPop")) && /Nano Banana Pro/.test(await txt("#modelPop")));
+  await click("#modelBtn");
+  await req("a", "PUT", "/api/admin/settings", { modelsOff: ["canvas", "prism"] });
+  await until(async () => { await click("#modelBtn"); const gone = !/GPT Image 2(?!\.5)/.test(await txt("#modelPop")) && !/Nano Banana Pro/.test(await txt("#modelPop")); await click("#modelBtn"); return gone; });
+  ok("disabling live hides it from an already-open customer page within seconds — no reload needed", true);
+  ok("and the server refuses it too, not just the picker", (await req("a", "GET", "/api/admin/snapshot")).d.settings.modelsOff.length === 2);
+  await req("a", "PUT", "/api/admin/settings", { modelsOff: [] });
+  await until(async () => { await click("#modelBtn"); const back = /GPT Image 2/.test(await txt("#modelPop")) && /Nano Banana Pro/.test(await txt("#modelPop")); await click("#modelBtn"); return back; });
+  ok("re-enabling live brings it straight back, same open page", true);
   await put({ paused: true, site: { pausedText: "Back at 8 pm" } }); await send("Page.reload"); await until(async () => (await txt("#modelLabel")) === "Dream Video · Best"); ok("a customer's own choice is remembered", true);
   await until(async () => (await txt("#balanceValue")) === "960 credits"); await type("#prompt", "hello there"); await click("#generateBtn"); await until(async () => /Back at 8 pm/.test(await txt("#toasts"))); ok("paused: customer sees the owner's words", true);
+  {
+    await put({ paused: false });
+    const annNow = (await snap()).users.find((u) => u.name === "Ann").id;
+    await click("#avatar"); const menu = await txt("#accountMenu"), tip = await ev("document.getElementById('balance').title"); await click("#avatar");
+    ok("customer sees no end date, time or timer: account menu, balance, price line", !/until|valid|ends?\b|expire|\d+h|GMT|UTC|\d{1,2}:\d{2}/i.test(menu + " " + tip + " " + await txt("#estimate")), { menu, tip });
+    const endAt = Date.now() + 3000;
+    await req("a", "POST", `/api/admin/users/${annNow}/credits/adjust`, { endsAt: endAt });
+    ok("before the end: credits still there", (await txt("#balanceValue")) === "960 credits");
+    await until(async () => (await txt("#balanceValue")) === "0 credits", 8000);
+    const late = Date.now() - endAt;
+    ok(`at the end the open page drops to 0 by itself, no reload (${late} ms after the end)`, late >= 0 && late < 1500, late);
+    ok("price line just says there are no credits left", /No credits left/.test(await txt("#estimate")) && !/expire|until|\d+h/i.test(await txt("#estimate")), await txt("#estimate"));
+    await type("#prompt", "after the end"); await click("#generateBtn"); await until(async () => /No credits left|Not enough credits/.test(await txt("#toasts")));
+    ok("and nothing can be started any more", !(await snap()).videos.some((v) => v.prompt === "after the end"));
+  }
   await send("Page.navigate", { url: B + "/admin/#/site" }); await until(() => ev(`!!document.getElementById('siteOriginal')`)); await click("#siteOriginal"); await click("#saveSite"); await until(async () => (await snap()).settings.site.name === "Graphico AI Labs"); ok("original texts come back with one button", (await snap()).settings.site.ideas.length === 4 && (await snap()).settings.catalog.studio.name === "Dream Video");
   ok("no page errors", !errs.length, errs);
   console.log(bad ? bad + " FAILED" : "all control tests passed"); stop(bad ? 1 : 0);

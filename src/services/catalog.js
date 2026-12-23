@@ -29,19 +29,22 @@ const SITE_RULES = { name: [MAXLEN], tagline: [MAXLEN], headline: [MAXLEN], head
   generateLabel: [MAXLEN], referenceLabel: [MAXLEN], soundLabel: [MAXLEN], signButton: [MAXLEN], modelsNote: [MAXLEN], promptVideo: [MAXLEN], promptImage: [MAXLEN] };
 
 const DEFAULT_CATALOG = {
-  studio: { name: "Studio Video", about: "Best value, with sound", maxSeconds: 30, defaultSeconds: 10, off: [], labels: {} },
+  studio: { name: "Seedance 2.5", about: "Best value, with sound", maxSeconds: 30, defaultSeconds: 10, off: [], labels: {} },
   pro: { name: "HappyWan", about: "With sound", maxSeconds: 45, defaultSeconds: 10, off: [], labels: {} },
   picture: { name: "Seedream 5.5", about: "Images and image editing", off: [], labels: {} },
   canvas: { name: "GPT Image 2", about: "Images and image editing", off: [], labels: {} },
+  flare: { name: "GPT Image 2.5 Flare", about: "Images and image editing, up to 4K", off: [], labels: {} },
+  sunburst: { name: "GPT Image 2.5 Sunburst", about: "Images and image editing, up to 4K", off: [], labels: {} },
   prism: { name: "Nano Banana Pro", about: "Images with reference photos", off: [], labels: {} },
-  veo: { name: "Veo 3.1", about: "4, 6 or 8 seconds, with sound · one price per video", maxSeconds: 8, defaultSeconds: 8, off: [], labels: {} },
+  minimax: { name: "MiniMax H3", about: "Videos over 15 seconds cost double per second", maxSeconds: 30, defaultSeconds: 10, off: [], labels: {} },
+  grok: { name: "Grok Imagine Video 1.5", about: "Up to 15 seconds", maxSeconds: 15, defaultSeconds: 8, off: [], labels: {} },
 };
 // Only the admin sees these.
-const REAL_NAMES = { studio: "Muse 2", pro: "HappyWan", picture: "Seedream 5.5", canvas: "GPT Image 2", prism: "Nano Banana Pro", veo: "Veo 3.1 Lite" };
+const REAL_NAMES = { studio: "Muse 2", pro: "HappyWan", picture: "Seedream 5.5", canvas: "GPT Image 2", prism: "Nano Banana Pro", flare: "GPT Image 2.5 Flare", sunburst: "GPT Image 2.5 Sunburst", minimax: "MiniMax H3", grok: "Grok Imagine Video 1.5" };
 
 // Every piece of text below is entirely the owner's choice, including a model's name,
 // description and quality labels — nothing here checks the wording against reality.
-// What IS enforced is physical: a duration range outside what the real pipeline (kie.ai)
+// What IS enforced is physical: a duration range outside what the real pipeline (BeatAPI)
 // can generate would simply fail every time, so that range alone is kept to what works.
 const text = (x, max) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -65,12 +68,11 @@ function cleanCatalog(b, cur) {
     if (x.labels) m.labels = Object.fromEntries(all.map((q) => [q, text(x.labels[q] ?? m.labels?.[q], MAXLEN)]).filter(([q, l]) => l && l !== q));
     if (Array.isArray(x.off)) m.off = BASE[id].qualities.map((q) => q.id).filter((q) => x.off.includes(q));
     if (!D) continue;
-    // These two numbers pick which real request goes to kie.ai, so they're kept inside what
+    // These two numbers pick which real request goes to BeatAPI, so they're kept inside what
     // that model can actually render (its min/max seconds) — the only non-cosmetic limit here.
     const max = Number(x.maxSeconds ?? m.maxSeconds), first = Number(x.defaultSeconds ?? m.defaultSeconds);
-    if (!Number.isInteger(max) || max <= D.min || max > D.max) throw httpErr(400, `${m.name || id}: kie.ai can generate ${D.min + 1} to ${D.max} seconds on this model, so max duration must be in that range`);
-    if (D.step && ((max - D.min) % D.step || (first - D.min) % D.step)) throw httpErr(400, `${m.name || id}: kie.ai only makes ${D.presets.join(", ")} second videos on this model`);
-    if (!Number.isInteger(first) || first < D.min || first > max) throw httpErr(400, `${m.name || id}: default duration must be ${D.min} to ${max} seconds (kie.ai's own range for this model)`);
+    if (!Number.isInteger(max) || max <= D.min || max > D.max) throw httpErr(400, `${m.name || id}: the AI can generate ${D.min + 1} to ${D.max} seconds on this model, so max duration must be in that range`);
+    if (!Number.isInteger(first) || first < D.min || first > max) throw httpErr(400, `${m.name || id}: default duration must be ${D.min} to ${max} seconds (the AI's own range for this model)`);
     m.maxSeconds = max; m.defaultSeconds = first;
   }
   return next;

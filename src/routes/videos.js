@@ -5,6 +5,7 @@ const store = require("../storage");
 const kie = require("../kie");
 const costs = require("../kie/costs");
 const { wrap, httpErr } = require("../lib/http");
+const { HISTORY_FROM } = require("../config");
 const { isActive, now, uid, modelOf } = require("../lib/util");
 const { requireUser } = require("../middleware/auth");
 const { settings } = require("../services/settings");
@@ -12,12 +13,45 @@ const { changeUser } = require("../services/users");
 const { creditState } = require("../services/credits");
 const { userView } = require("../services/views");
 const { downloadLink } = require("../services/downloads");
+const { hide, reveal, mediaOn } = require("../lib/mediaLinks");
 const { latest, submitAttempt, wakeTracker } = require("../services/tracker");
-const { MODELS, quote, typicalSeconds, fitDuration } = require("../../public/shared/models");
+const { MODELS, quote, typicalSeconds } = require("../../public/shared/models");
 
 router.get("/videos", requireUser, wrap(async (req, res) => {
   const s = await settings();
-  res.json({ videos: (await store.userVideos(req.user.id, 200)).map((v) => userView(v, s)) });
+  // The customer's page shows only what is still useful: expired ones, and failures older than an
+  // hour (credits already returned), are left out. Admin keeps the full history.
+  const hour = now() - 3600000;
+  const keep = (x) => !x.expired && !(x.status === "failed" && (x.timestamps.failedAt || x.timestamps.requestedAt) < hour);
+  res.json({ videos: (await store.userVideos(req.user.id, 200)).filter((v) => !v.deletedByUser).map((v) => userView(v, s)).filter(keep) });
+}));
+
+// The customer's credit history: every generation with what it took or gave back, newest first.
+// Deleted ones are included (the credits still moved). Never sent: provider details, our costs, end dates.
+router.get("/history", requireUser, wrap(async (req, res) => {
+  const [list, period] = await Promise.all([store.userVideos(req.user.id, 500), store.getPeriod(req.user.id)]);
+  const c = period ? await creditState(req.user.id, period) : null;
+  res.json({
+    plan: c ? { credits: c.credits, used: c.used, left: c.left } : null,
+    items: list.filter((v) => v.timestamps.requestedAt >= HISTORY_FROM).map((v) => ({
+      id: v.id, model: modelOf(v), kind: MODELS[modelOf(v)].kind, quality: v.quality || null, duration: v.duration > 0 ? v.duration : null,
+      credits: v.credits || 0, status: isActive(v) ? (v.status === "generating" ? "processing" : "queued") : v.status,
+      tries: (v.attempts || []).length + (isActive(v) ? 1 : 0), typicalSeconds: v.typicalSeconds || null,
+      prompt: String(v.prompt || "").slice(0, 300), deleted: !!v.deletedByUser, transparent: v.background === "transparent",
+      at: { requested: v.timestamps.requestedAt, started: v.timestamps.startedAt || null, done: v.timestamps.completedAt || v.timestamps.failedAt || null },
+    })),
+  });
+}));
+
+// The customer deletes one from their page. It is only hidden from them: admin keeps the record
+// (who made it, credits, cost) as proof. A running one can't be deleted: its credits are still on hold.
+router.delete("/videos/:id", requireUser, wrap(async (req, res) => {
+  const v = await store.getVideo(req.params.id);
+  if (!v || v.userId !== req.user.id || v.deletedByUser) throw httpErr(404, "Not found");
+  if (isActive(v)) throw httpErr(409, "It's still being made. You can delete it when it's finished");
+  v.deletedByUser = true; v.deletedAt = now();
+  await store.saveVideo(v);
+  res.json({ ok: true });
 }));
 
 router.post("/videos", requireUser, wrap(async (req, res) => {
@@ -40,14 +74,18 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   if (M.duration) {
     duration = Math.round(Number(b.duration));
     if (duration === -1) throw httpErr(400, "Choose a length"); // the price must be known first
-    duration = fitDuration(M.duration, duration);
+    duration = Math.min(M.duration.max, Math.max(M.duration.min, Number.isFinite(duration) ? duration : M.duration.default));
   }
   const okUrl = (x) => typeof x === "string" && /^https:\/\/\S+$/i.test(x) && x.length < 2000;
   const refs = b.references || {};
-  const images = (refs.images || []).filter(okUrl).slice(0, M.limits.images);
-  const videos = (refs.videos || []).filter(okUrl).slice(0, M.limits.videos);
-  const audios = (refs.audios || []).filter(okUrl).slice(0, M.limits.audios);
+  // the page holds our hidden links; turn them back into the real ones (a changed link is dropped)
+  const real = (list) => (Array.isArray(list) ? list : []).map(reveal).filter(okUrl);
+  const images = real(refs.images).slice(0, M.limits.images);
+  const videos = real(refs.videos).slice(0, M.limits.videos);
+  const audios = real(refs.audios).slice(0, M.limits.audios);
+  if (M.limits.total && images.length + videos.length + audios.length > M.limits.total) throw httpErr(400, `Up to ${M.limits.total} references in total`);
   if (ratio === "auto" && M.autoNeedsImage && !images.length) ratio = M.defaultRatio;
+  const background = M.transparent && b.background === "transparent" ? "transparent" : null;
   let previous = null;
   if (b.previousVideoId) {
     previous = await store.getVideo(String(b.previousVideoId));
@@ -84,7 +122,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   const t = now();
   const v = {
     id, attempts: [], attemptAt: t, nextRetryAt: null, previousVideoUrl: previous?.videoUrl || null, userId: req.user.id, taskId: null, status: "queued", prompt, ratio, duration,
-    model: M.id, quality, credits: price.credits, inputSeconds: price.inputSeconds, expectedCost, periodId: period.id, refunded: false,
+    model: M.id, quality, background, credits: price.credits, inputSeconds: price.inputSeconds, expectedCost, periodId: period.id, refunded: false,
     actualDuration: null, width: null, height: null,
     references: { images, videos, audios }, refs: { images: images.length, videos: videos.length, audios: audios.length },
     previousVideoId: previous ? previous.id : null, givenBack: false, videoUrl: null, error: null,
@@ -94,7 +132,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   };
   await store.saveVideo(v, { isNew: true });
   // Reserve the credits, then look again: if two requests arrived together and there isn't
-  // enough for both, this one steps back before anything is sent to kie.ai.
+  // enough for both, this one steps back before anything is sent to the AI provider.
   await store.holdCredits(period.id, v.id, price.credits);
   const { used } = (await store.usage([period.id]))[0];
   if (used > period.credits) {
@@ -132,13 +170,35 @@ router.get("/videos/:id/stream", requireUser, wrap(async (req, res) => {
   tick();
 }));
 
+// Download: through our Cloudflare Worker when it is set up (no load on this server, provider link hidden),
+// otherwise sent by this server as an attachment so the browser saves it straight away.
 router.get("/videos/:id/download", requireUser, wrap(async (req, res) => {
+  const v = await readyFile(req);
+  const kind = MODELS[modelOf(v)].kind, ext = kind === "image" ? ((v.videoUrl.match(/\.(png|jpe?g|webp)(?:\?|$)/i) || [])[1] || "png").toLowerCase() : "mp4";
+  const name = `${kind}-${v.id.slice(-8)}.${ext}`;
+  if (mediaOn()) return res.redirect(hide(v.videoUrl, name) + "?dl=1");
+  await streamFile(req, res, await downloadLink(v), name);
+}));
+// Safety net: if the Worker can't serve a file (its free daily limit, an outage), the page asks here instead.
+router.get("/videos/:id/file", requireUser, wrap(async (req, res) => { await streamFile(req, res, (await readyFile(req)).videoUrl, null); }));
+
+async function readyFile(req) {
   const v = await store.getVideo(req.params.id);
   if (!v || v.userId !== req.user.id) throw httpErr(404, "Not found");
-  const view = userView(v, await settings());
-  if (view.expired) throw httpErr(410, "This video has expired");
+  if (userView(v, await settings()).expired) throw httpErr(410, "This video has expired");
   if (!v.videoUrl) throw httpErr(409, "Not ready yet");
-  res.redirect(await downloadLink(v));
-}));
+  return v;
+}
+// Sends a provider file through this server; seeking works (Range). Never redirects to the provider while links are hidden.
+async function streamFile(req, res, link, name) {
+  let up;
+  try { up = await fetch(link, { headers: req.headers.range ? { range: req.headers.range } : {}, signal: AbortSignal.timeout(30000) }); } catch { up = null; }
+  if (!up?.ok || !up.body) { if (mediaOn()) throw httpErr(502, "Not available right now. Please try again"); return res.redirect(link); }
+  res.status(up.status);
+  for (const k of ["content-type", "content-length", "content-range", "accept-ranges"]) { const x = up.headers.get(k); if (x) res.set(k, x); }
+  if (name) res.set("Content-Disposition", `attachment; filename="${name}"`);
+  res.set("Cache-Control", "private, no-store");
+  require("stream").Readable.fromWeb(up.body).on("error", () => res.destroy()).pipe(res);
+}
 
 module.exports = router;

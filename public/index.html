@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="css/responsive.css">
 <link rel="stylesheet" href="css/models.css">
 <link rel="stylesheet" href="css/auth.css">
+<link rel="stylesheet" href="css/history.css">
 </head>
 <body>
 
@@ -32,6 +33,8 @@
 
   <nav class="tabs" id="filterTabs" aria-label="Filter videos">
     <button class="tab is-active" data-filter="all">All <span class="tab-count" data-count="all">0</span></button>
+    <button class="tab" data-filter="video">Videos <span class="tab-count" data-count="video">0</span></button>
+    <button class="tab" data-filter="image">Images <span class="tab-count" data-count="image">0</span></button>
     <button class="tab" data-filter="active">In progress <span class="tab-count" data-count="active">0</span></button>
     <button class="tab" data-filter="completed">Completed <span class="tab-count" data-count="completed">0</span></button>
     <button class="tab" data-filter="failed">Failed <span class="tab-count" data-count="failed">0</span></button>
@@ -42,6 +45,10 @@
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="Search prompts">
     </label>
+    <button class="hist-btn" id="historyBtn" type="button" title="Credit history: every charge and refund" aria-label="Credit history">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+      <span>History</span>
+    </button>
     <div class="balance" id="balance" title="What you have left">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
       <span id="balanceValue">—</span>
@@ -106,7 +113,7 @@
     <div class="controls-left">
       <label class="ctrl add-ref" title="Add images, videos or audio as references">
         <input type="file" id="fileInput" multiple
-          accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,audio/wav,audio/x-wav,audio/mpeg,audio/mp3,audio/ogg,audio/flac,audio/x-flac,audio/mp4,audio/x-m4a,audio/m4a">
+          accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,audio/wav,audio/x-wav,audio/mpeg,audio/mp3,audio/aac,audio/mp4,audio/x-m4a,audio/m4a">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
         <span class="ctrl-label" id="siteReference"></span>
       </label>
@@ -145,6 +152,11 @@
           <div class="dur-presets" id="durPresets"></div>
         </div>
       </div>
+
+      <button class="ctrl bg-toggle" id="bgBtn" type="button" aria-pressed="false" title="Transparent background: only the subject, no background (PNG)" hidden>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h6V3M9 15h6V9M15 21v-6h6M9 21v-6H3M21 9h-6V3" opacity=".55"/></svg>
+        <span>Transparent</span>
+      </button>
 
       <span class="badge-fixed" id="soundBadge" title="Every video includes sound">
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>

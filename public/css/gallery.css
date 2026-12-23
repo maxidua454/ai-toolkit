@@ -159,3 +159,7 @@
 .nc-btn { flex: none; margin-left: auto; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #0a0a0c; background: var(--text); transition: transform .25s var(--ease); }
 .nc-btn:hover { transform: translateY(-1px); }
 @media (max-width: 600px) { .nocredit { flex-wrap: wrap; margin: 12px 12px 0; } .nc-btn { width: 100%; text-align: center; } }
+/* delete: turns red on the first click, deletes on the second */
+.card-action.del:hover { background: color-mix(in srgb, var(--danger) 35%, transparent); }
+.card-action.del.is-armed { background: var(--danger); color: #fff; animation: arm-pulse .9s var(--ease) infinite alternate; }
+@keyframes arm-pulse { to { box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 30%, transparent); } }
