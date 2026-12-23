@@ -409,3 +409,24 @@ ul { list-style: none; }
   color: #fff; background: rgba(10,10,12,.62); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .tile .made i { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px var(--lime); }
 @media (max-width: 600px) { .tile .made { font-size: 10.5px; left: 8px; top: 8px; } }
+
+/* "Most popular" pack: dark with a glowing brand border instead of a white card */
+.plan.hot { color: var(--text); border: 1.5px solid transparent;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, #141418) 0%, #141418 58%) padding-box,
+    linear-gradient(160deg, var(--g1), var(--g2) 50%, var(--g3)) border-box;
+  box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 0 1px rgba(255,255,255,.03); transform: translateY(-8px); }
+.js .plan.hot.reveal.in { transform: translateY(-8px); }
+.js .plan.hot.reveal.in:hover, .plan.hot:hover { transform: translateY(-12px); }
+.plan.hot::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: linear-gradient(160deg, var(--g1), var(--g3)); filter: blur(22px); opacity: .35; animation: hotglow 4s ease-in-out infinite; }
+@keyframes hotglow { 50% { opacity: .55; } }
+.plan.hot::after { background: radial-gradient(380px circle at var(--mx) var(--my), rgba(255,255,255,.07), transparent 50%); }
+.plan.hot .tag { background: var(--lime); color: #1a1f05; box-shadow: 0 0 18px -2px color-mix(in srgb, var(--lime) 70%, transparent); }
+.plan.hot .plan-note, .plan.hot .credits, .plan.hot .perks li { color: var(--muted); }
+.plan.hot .vids { background: rgba(0,0,0,.35); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.plan.hot .vids-head, .plan.hot .vids li b { color: var(--text); }
+.plan.hot .vids li { color: #d8d8e0; }
+.plan.hot .vids li svg { color: var(--lime); }
+.plan.hot .perks li svg { color: var(--a-light); }
+.plan.hot .btn.dark { background: linear-gradient(135deg, var(--g1), var(--g2) 55%, var(--g3)); color: #fff; border: 0; box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--accent) 80%, transparent), inset 0 1px 0 rgba(255,255,255,.25); }
+.plan.hot .btn.dark:hover { filter: brightness(1.08); background: linear-gradient(135deg, var(--g1), var(--g2) 55%, var(--g3)); }
+@media (max-width: 600px) { .plan.hot, .js .plan.hot.reveal.in { transform: none; } }
