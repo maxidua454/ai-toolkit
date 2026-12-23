@@ -1,5 +1,5 @@
 // Home page: fills every section from what the owner wrote in admin → Home page,
-// then adds the motion (scroll reveals, live demo, counters, parallax, spotlight).
+// then adds the motion (reveals, tilting preview, word-by-word sentence, live demo).
 // The only model it names is the one the owner picked for the video counts on the packs.
 (() => {
   const { site, home: H } = window.HOME_START;
@@ -14,41 +14,46 @@
   const put = (sel, text) => { const el = $(sel); if (!el) return; el.textContent = text || ""; el.hidden = !text; };
   const has = (o) => Object.values(o || {}).some(Boolean);
   const fmt = (n) => Math.floor(n).toLocaleString("en-US");
+  const CHECK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   // Main buttons: the owner's link (WhatsApp, email…) or the sign-in page
   const link = H.ctaLink || "/app", external = /^(https?:|mailto:|tel:)/i.test(link) && !link.startsWith(location.origin);
   const target = external ? ' target="_blank" rel="noopener"' : "";
   $$("[data-cta]").forEach((a) => { a.href = link; if (external) { a.target = "_blank"; a.rel = "noopener"; } a.textContent = H.ctaPrimary || "Start creating"; });
+  $$("[data-cta-plain]").forEach((a) => { a.href = link; });
   $$(".brand-name").forEach((b) => { b.textContent = site.name; });
 
   // ── hero
-  put("#hBadge", H.badge); put("#hTitle", H.title); put("#hTitleColor", H.titleColor); put("#hSubtitle", H.subtitle);
-  put("#hSecondary", H.ctaSecondary);
-  $("#hStats").innerHTML = (H.stats || []).filter(has).map((s) => `<div class="stat"><b data-count="${esc(s.value)}">${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join("");
+  put("#hBadge", H.badge); $("#hBadgeBox").hidden = !H.badge;
+  put("#hTitle", H.title); put("#hTitleColor", H.titleColor); put("#hSubtitle", H.subtitle);
+  put("#hSecondary", H.ctaSecondary); $("#hSecondary").parentElement.hidden = !H.ctaSecondary;
+  $("#hStats").innerHTML = (H.stats || []).filter(has).map((s) => `<div class="stat">${CHECK}<b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join("");
   if (site.notice) { $("#announce").textContent = site.notice; $("#announce").hidden = false; }
 
-  // ── prompt marquee (the showcase captions, or a few starters)
-  const ideas = (H.showcase || []).map((s) => s.caption).filter(Boolean);
-  const chips = (ideas.length ? ideas : ["Drone shot over a misty lake", "Neon street in the rain", "Perfume bottle on black marble"])
-    .map((t) => `<span class="chip"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>${esc(t)}</span>`).join("");
-  $("#marquee").innerHTML = chips + chips;
+  // ── the big sentence: one span per word, lit up as you scroll past
+  const words = String(H.statement || "").split(/\s+/).filter(Boolean);
+  $("#statement").innerHTML = words.map((w) => `<span>${esc(w)} </span>`).join("");
+  $(".statement-sec").hidden = !words.length;
+  const wordEls = $$("#statement span");
 
-  // ── showcase: .mp4/.webm/.mov links play as silent loops, other links are pictures, empty = animated placeholder
+  // ── showcase: two rows that drift in opposite directions (copies are only for the loop)
   put("#sTitle", H.showcaseTitle); put("#sText", H.showcaseText);
   const isVideo = (u) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u);
-  const media = (u) => !u ? `<div class="ph"></div>` : isVideo(u) ? `<video src="${esc(u)}" muted loop playsinline preload="metadata"></video><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 4v16l14-8z" fill="#fff"/></svg></span>` : `<img src="${esc(u)}" alt="" loading="lazy">`;
+  const media = (u) => !u ? `<div class="ph"></div>` : isVideo(u) ? `<video src="${esc(u)}" muted loop playsinline preload="metadata"></video>` : `<img src="${esc(u)}" alt="" loading="lazy">`;
   const shots = (H.showcase || []).filter(has);
-  $("#sGrid").innerHTML = shots.map((s, i) => `<figure class="tile reveal glow" style="--d:${(i % 3) * 0.08}s">${media(s.url)}${s.caption ? `<figcaption>${esc(s.caption)}</figcaption>` : ""}</figure>`).join("");
+  const tile = (s, i, clone) => `<figure class="tile${clone ? " clone" : ""}" style="--h:${((i * 37) % 80) - 40}deg"${clone ? ' aria-hidden="true"' : ""}>${media(s.url)}${s.caption ? `<figcaption>${esc(s.caption)}</figcaption>` : ""}</figure>`;
+  const half = Math.ceil(shots.length / 2), rowA = shots.slice(0, half), rowB = shots.slice(half);
+  const row = (list, off, dir) => !list.length ? "" : `<div class="row ${dir}"><div class="row-track">${list.map((s, i) => tile(s, i + off)).join("")}${[1, 2].map(() => list.map((s, i) => tile(s, i + off, true)).join("")).join("")}</div></div>`;
+  $("#sGrid").innerHTML = row(rowA, 0, "left") + row(rowB, half, "right");
   $("#showcase").hidden = !shots.length;
 
   // ── how it works
   put("#stTitle", H.stepsTitle);
   const steps = (H.steps || []).filter(has);
-  $("#stGrid").insertAdjacentHTML("beforeend", steps.map((s, i) => `<div class="step reveal" style="--d:${i * 0.12}s"><span class="step-n">${i + 1}</span><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></div>`).join(""));
-  $("#stGrid").style.setProperty("--n", steps.length);
+  $("#stGrid").innerHTML = steps.map((s, i) => `<div class="step reveal" style="--d:${i * 0.1}s"><span class="step-n">0${i + 1}</span><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></div>`).join("");
   $("#how").hidden = !steps.length;
 
-  // ── features (bento: the first card is wide)
+  // ── features (bento)
   const ICONS = [
     '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
     '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
@@ -59,69 +64,32 @@
   ];
   put("#fTitle", H.featuresTitle);
   const feats = (H.features || []).filter(has);
-  $("#fGrid").innerHTML = feats.map((f, i) => `<article class="card reveal glow" style="--d:${(i % 3) * 0.07}s"><span class="icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[i % ICONS.length]}</svg></span><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></article>`).join("");
-  $("#fGrid").classList.toggle("bento6", feats.length === 6);
+  $("#fGrid").innerHTML = feats.map((f, i) => `<article class="card reveal" style="--d:${(i % 3) * 0.07}s"><span class="icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[i % ICONS.length]}</svg></span><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></article>`).join("");
+  $("#fGrid").classList.toggle("six", feats.length === 6);
   $("#features").hidden = !feats.length;
 
-  // ── pricing: every pack shows how many videos of the chosen length its credits make
+  // ── pricing: every pack lists how many videos of 10, 20 and 30 seconds its credits make
   put("#pTitle", H.pricingTitle); put("#pText", H.pricingText); put("#pNote", H.pricingNote);
   const plans = (H.plans || []).filter(has);
   const rate = num(H.videoRate), vname = H.videoName || "";
-  const LENGTHS = [10, 15, 30];
-  let len = 10;
+  const LENGTHS = [10, 20, 30];
   const count = (p, s) => (rate > 0 ? Math.floor(num(p.credits) / (rate * s)) : 0);
-  const perVideo = (p, s) => { const c = count(p, s), price = num(p.price); return c && price ? `$${(price / c).toFixed(2)} per video` : ""; };
   const showCounts = !!(vname && rate > 0);
-  $("#lenBox").hidden = !showCounts || !plans.length;
-  $("#lenLabel").textContent = `${vname} video length`;
-  $("#lenSeg").insertAdjacentHTML("beforeend", LENGTHS.map((s) => `<button type="button" role="radio" data-len="${s}" aria-checked="${s === len}">${s} sec</button>`).join(""));
-  $("#pGrid").innerHTML = plans.map((p, i) => `<article class="plan reveal glow ${p.badge ? "hot" : ""}" style="--d:${(i % 4) * 0.07}s" data-i="${i}">
-      ${p.badge ? `<span class="tag">${esc(p.badge)}</span>` : ""}
-      <h3>${esc(p.name)}</h3>
+  const popular = plans.findIndex((p) => /popular/i.test(p.badge)), hot = popular >= 0 ? popular : plans.findIndex((p) => p.badge);
+  $("#pGrid").innerHTML = plans.map((p, i) => `<article class="plan reveal${i === hot ? " hot" : ""}" style="--d:${(i % 4) * 0.07}s">
+      <div class="plan-top"><h3>${esc(p.name)}</h3>${p.badge ? `<span class="tag">${esc(p.badge)}</span>` : ""}</div>
+      ${p.note ? `<p class="plan-note">${esc(p.note)}</p>` : ""}
       <div class="price">${esc(p.price)}</div>
-      <div class="credits"><b>${fmt(num(p.credits))}</b> credits</div>
-      ${showCounts ? `<div class="videos"><div class="vid-n"><b class="roll" data-n="${count(p, len)}">${fmt(count(p, len))}</b><span>videos</span></div>
-        <div class="vid-sub"><span class="vlen">${len}-second</span> ${esc(vname)} videos</div>
-        <div class="vid-alt">${LENGTHS.map((s) => `<span data-alt="${s}">${fmt(count(p, s))} × ${s}s</span>`).join("")}</div>
-        <div class="vid-each">${perVideo(p, len)}</div></div>` : ""}
-      <p>${esc(p.note)}</p>
-      <a class="btn ${p.badge ? "primary" : "ghost"}" href="${esc(link)}"${target}>${esc(H.ctaPrimary || "Start creating")}</a></article>`).join("");
+      <div class="credits">${fmt(num(p.credits))} credits</div>
+      ${showCounts ? `<div class="vids">
+        <div class="vids-head"><span class="vm"><svg viewBox="0 0 24 24" width="11" height="11"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span>${esc(vname)} videos</div>
+        <ul>${LENGTHS.map((s) => `<li>${CHECK}<b>${fmt(count(p, s))}</b> videos of ${s} seconds</li>`).join("")}</ul>
+      </div>` : ""}
+      <ul class="perks"><li>${CHECK}Valid for 30 days</li><li>${CHECK}Videos and images</li><li>${CHECK}Failed ones refunded</li></ul>
+      <a class="btn ${i === hot ? "dark" : "light"}" href="${esc(link)}"${target}>Get ${esc(p.name)}</a></article>`).join("");
   $("#pricing").hidden = !plans.length;
-  if (!plans.length) $("#hSecondary").hidden = true;
 
-  // the sliding pill behind the chosen length, and the numbers rolling to their new value
-  const pill = $("#segPill");
-  const movePill = () => { const b = $(`#lenSeg [data-len="${len}"]`); if (b) { pill.style.width = b.offsetWidth + "px"; pill.style.transform = `translateX(${b.offsetLeft}px)`; } };
-  const roll = (el, to) => {
-    const from = Number(el.dataset.n) || 0; el.dataset.n = to;
-    if (calm || from === to) { el.textContent = fmt(to); return; }
-    const t0 = performance.now(), dur = 650;
-    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  };
-  const setLen = (s) => {
-    len = s;
-    $$("#lenSeg [data-len]").forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.len) === s)));
-    movePill();
-    $$("#pGrid .plan").forEach((el) => {
-      const p = plans[el.dataset.i];
-      const n = el.querySelector(".roll"); if (!n) return;
-      roll(n, count(p, s));
-      el.querySelector(".vlen").textContent = `${s}-second`;
-      el.querySelector(".vid-each").textContent = perVideo(p, s);
-      el.querySelectorAll("[data-alt]").forEach((x) => x.classList.toggle("on", Number(x.dataset.alt) === s));
-    });
-  };
-  $("#lenSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-len]"); if (b) setLen(Number(b.dataset.len)); });
-  $("#lenSeg").addEventListener("keydown", (e) => {
-    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-    const i = LENGTHS.indexOf(len) + (e.key === "ArrowRight" ? 1 : -1), s = LENGTHS[(i + LENGTHS.length) % LENGTHS.length];
-    setLen(s); $(`#lenSeg [data-len="${s}"]`).focus(); e.preventDefault();
-  });
-  addEventListener("resize", movePill);
-  if (showCounts) { setLen(len); document.fonts?.ready.then(movePill); }
-
-  // ── faq (one open at a time, smooth height)
+  // ── faq (one open at a time)
   put("#qTitle", H.faqTitle);
   const faq = (H.faq || []).filter((x) => x.q);
   $("#qList").innerHTML = faq.map((f, i) => `<details class="reveal" style="--d:${i * 0.05}s"${i === 0 ? " open" : ""}><summary>${esc(f.q)}</summary><div class="ans"><div>${esc(f.a)}</div></div></details>`).join("");
@@ -139,31 +107,39 @@
   ];
   $("#ctGrid").innerHTML = CONTACT.map((c, i) => {
     const inner = `<span class="icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${c.icon}</svg></span><h3>${c.title}</h3><p>${c.value ? esc(c.value) : '<span class="soon">Coming soon</span>'}</p>`;
-    return c.href ? `<a class="card reveal glow contact-card" style="--d:${i * 0.08}s" href="${esc(c.href)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="card reveal glow contact-card" style="--d:${i * 0.08}s">${inner}</div>`;
+    return c.href ? `<a class="card reveal contact-card" style="--d:${i * 0.08}s" href="${esc(c.href)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="card reveal contact-card" style="--d:${i * 0.08}s">${inner}</div>`;
   }).join("");
   $("#contact").hidden = !H.contactTitle && !H.contactText;
 
   // ── bottom
   put("#cTitle", H.ctaTitle); put("#cText", H.ctaText);
-  $("#footText").textContent = H.footer || `© ${new Date().getFullYear()} ${site.name}. All rights reserved.`;
+  $("#footText").textContent = H.footer || `© ${new Date().getFullYear()} ${site.name}`;
 
   // ═════════ motion ═════════
-  const nav = $("#nav"), bar = $("#progress");
-  const orbs = $$(".orb"), lineEl = $("#stLine"), stepsBox = $("#stGrid");
+  const nav = $("#nav"), bar = $("#progress"), frame = $("#frame"), frameWrap = $("#frameWrap"), stmt = $("#statement");
   let ticking = false;
+  const clamp = (x) => Math.min(1, Math.max(0, x));
   const onScroll = () => {
     if (ticking) return; ticking = true;
     requestAnimationFrame(() => {
       ticking = false;
-      const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+      const y = scrollY, vh = innerHeight, max = document.documentElement.scrollHeight - vh;
       nav.classList.toggle("scrolled", y > 10);
       bar.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
-      if (!calm) orbs.forEach((o) => { o.style.setProperty("--py", `${y * Number(o.dataset.depth) * 0.35}px`); });
-      // the line between the steps fills as you scroll past them
-      if (lineEl) { const r = stepsBox.getBoundingClientRect(), k = Math.min(1, Math.max(0, (innerHeight * 0.8 - r.top) / (r.height + innerHeight * 0.3))); lineEl.style.transform = `scaleX(${k})`; lineEl.parentElement.style.setProperty("--k", k); }
+      if (!calm) {
+        // the preview lies tilted back and stands up flat as it comes into view
+        const r = frameWrap.getBoundingClientRect(), k = clamp((vh - r.top) / (vh * 0.75));
+        frame.style.transform = `perspective(1600px) rotateX(${(1 - k) * 22}deg) scale(${0.9 + k * 0.1}) translateY(${(1 - k) * 30}px)`;
+      }
+      // the sentence lights up word by word
+      if (wordEls.length) {
+        const r = stmt.getBoundingClientRect(), k = calm ? 1 : clamp((vh * 0.85 - r.top) / (r.height + vh * 0.35));
+        const lit = Math.round(k * wordEls.length);
+        wordEls.forEach((w, i) => w.classList.toggle("lit", i < lit));
+      }
     });
   };
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll); onScroll();
 
   // phone menu
   const menuBtn = $("#menuBtn"), links = $("#navLinks");
@@ -172,59 +148,38 @@
   links.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
 
-  // count-up for the numbers in the hero ("30s" → 0…30 + "s")
-  const countUp = (el) => {
-    const m = /^(\D*)(\d[\d,]*)(.*)$/.exec(el.dataset.count || ""); if (!m || calm) return;
-    const to = Number(m[2].replace(/,/g, "")), t0 = performance.now(), dur = 1400;
-    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.textContent = m[1] + fmt(to * e) + m[3]; if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  };
-
   if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (!e.isIntersecting) return;
-      e.target.classList.add("in"); io.unobserve(e.target);
-      if (e.target.id === "hStats" || e.target.classList.contains("stats")) e.target.querySelectorAll("[data-count]").forEach(countUp);
-    }), { threshold: 0.12, rootMargin: "0px 0px -40px" });
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -40px" });
     $$(".reveal").forEach((el) => io.observe(el));
-    const vo = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.3 });
+    const vo = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.2 });
     $$(".tile video").forEach((v) => vo.observe(v));
   } else $$(".reveal").forEach((el) => el.classList.add("in"));
 
-  // cursor spotlight on cards, page glow following the mouse, gentle tilt on the demo, magnetic buttons
-  if (fine && !calm) {
-    const spot = $("#spot");
-    addEventListener("pointermove", (e) => {
-      spot.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-      const g = e.target.closest?.(".glow");
-      if (g) { const r = g.getBoundingClientRect(); g.style.setProperty("--mx", `${e.clientX - r.left}px`); g.style.setProperty("--my", `${e.clientY - r.top}px`); }
-    }, { passive: true });
-    const tilt = $(".tilt"), demo = $("#demo");
-    demo.addEventListener("pointermove", (e) => { const r = demo.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; tilt.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 10}deg)`; });
-    demo.addEventListener("pointerleave", () => { tilt.style.transform = ""; });
-    $$(".magnetic").forEach((b) => {
-      b.addEventListener("pointermove", (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px, ${(e.clientY - r.top - r.height / 2) * 0.25}px)`; });
-      b.addEventListener("pointerleave", () => { b.style.transform = ""; });
-    });
-  }
+  // a soft light that follows the mouse over cards and packs
+  if (fine && !calm) addEventListener("pointermove", (e) => {
+    const g = e.target.closest?.(".card, .plan"); if (!g) return;
+    const r = g.getBoundingClientRect(); g.style.setProperty("--mx", `${e.clientX - r.left}px`); g.style.setProperty("--my", `${e.clientY - r.top}px`);
+  }, { passive: true });
 
-  // ── the hero demo: type a prompt → render with a progress ring → play → next prompt
-  const PROMPTS = ideas.length ? ideas : ["Golden hour drone shot over a misty mountain lake"];
-  const tEl = $("#demoText"), stEl = $("#demoState"), pctEl = $("#demoPct"), render = $("#demoRender"), demoBox = $("#demo");
+  // ── the preview demo: type a prompt → Generate → render → the video lands, credits go down
+  const PROMPTS = (H.showcase || []).map((s) => s.caption).filter(Boolean);
+  if (!PROMPTS.length) PROMPTS.push("Golden hour drone shot over a misty mountain lake");
+  const tEl = $("#demoText"), stEl = $("#demoState"), pctEl = $("#demoPct"), demo = $("#demo"), go = $("#demoGo"), cr = $("#demoCredits"), meter = $("#demoMeter");
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  let k = 0;
+  let k = 0, credits = 1200;
   async function demoLoop() {
-    if (calm) { tEl.textContent = PROMPTS[0]; stEl.textContent = "Ready"; demoBox.classList.add("done"); return; }
+    if (calm) { tEl.textContent = PROMPTS[0]; stEl.textContent = "Ready"; demo.classList.add("done"); return; }
     for (;;) {
       const p = PROMPTS[k++ % PROMPTS.length];
-      demoBox.classList.remove("done", "rendering"); demoBox.dataset.scene = k % 3;
-      stEl.textContent = "Writing prompt…"; tEl.textContent = "";
-      for (let i = 1; i <= p.length; i++) { tEl.textContent = p.slice(0, i); await wait(28 + Math.random() * 40); }
-      await wait(500);
-      demoBox.classList.add("rendering"); stEl.textContent = "Generating…";
-      for (let n = 0; n <= 100; n += 2) { pctEl.textContent = n + "%"; render.style.setProperty("--p", n); await wait(34); }
-      demoBox.classList.remove("rendering"); demoBox.classList.add("done"); stEl.textContent = "Ready · 10s video";
-      await wait(3600);
+      demo.classList.remove("done", "rendering"); demo.dataset.scene = k % 3; go.classList.remove("press");
+      stEl.textContent = "Waiting"; tEl.textContent = "";
+      for (let i = 1; i <= p.length; i++) { tEl.textContent = p.slice(0, i); await wait(24 + Math.random() * 36); }
+      await wait(450); go.classList.add("press"); await wait(250);
+      credits = credits <= 300 ? 1200 : credits - 10; cr.textContent = fmt(credits); meter.style.transform = `scaleX(${credits / 1200})`;
+      demo.classList.add("rendering"); stEl.textContent = "Generating";
+      for (let n = 0; n <= 100; n += 2) { pctEl.textContent = n + "%"; demo.style.setProperty("--p", n); await wait(32); }
+      demo.classList.remove("rendering"); demo.classList.add("done"); stEl.textContent = "Ready · 10s";
+      await wait(3400);
     }
   }
   demoLoop();

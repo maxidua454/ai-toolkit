@@ -5,30 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Graphico AI Labs · AI Video & Images</title>
 <meta name="description" content="Create AI videos and images in minutes.">
-<meta name="theme-color" content="#07070a">
+<meta name="theme-color" content="#0a0a0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="/css/themes.css">
 <link rel="stylesheet" href="/css/home.css">
 </head>
 <body>
 <div class="progress" id="progress" aria-hidden="true"></div>
-<div class="spot" id="spot" aria-hidden="true"></div>
 
 <!-- Everything inside <main> is filled in by js/home.js from what the owner wrote in admin → Home page -->
 <header class="nav" id="nav">
   <div class="wrap nav-in">
     <a class="brand" href="/" aria-label="Home">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 4.5v15l14-7.5z" fill="currentColor"/></svg></span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M6 4.5v15l13-7.5z" fill="currentColor"/></svg></span>
       <span class="brand-name">Graphico AI Labs</span>
     </a>
     <nav class="nav-links" id="navLinks" aria-label="Sections">
-      <a href="#showcase">Showcase</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#contact">Contact</a>
+      <a href="#showcase">Showcase</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#contact">Contact</a>
     </nav>
     <div class="nav-right">
-      <a class="btn ghost" href="/app" id="navSign">Sign in</a>
-      <a class="btn primary magnetic" href="/app" data-cta>Start creating</a>
+      <a class="nav-sign" href="/app" id="navSign">Log in</a>
+      <a class="btn light sm" href="/app" data-cta>Start creating</a>
       <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><i></i><i></i></button>
     </div>
   </div>
@@ -37,75 +36,99 @@
 <div class="announce" id="announce" hidden></div>
 
 <main id="home">
+  <!-- ── hero -->
   <section class="hero">
-    <div class="hero-bg" aria-hidden="true">
-      <i class="orb o1" data-depth="0.6"></i><i class="orb o2" data-depth="-0.4"></i><i class="orb o3" data-depth="0.25"></i>
-      <div class="grid-lines"></div><div class="noise"></div>
-    </div>
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <span class="badge reveal" id="hBadge"></span>
-        <h1 class="reveal"><span id="hTitle"></span> <span class="grad shine" id="hTitleColor"></span></h1>
-        <p class="lead reveal" id="hSubtitle"></p>
-        <div class="hero-cta reveal">
-          <a class="btn primary lg magnetic" href="/app" data-cta id="hPrimary"></a>
-          <a class="btn ghost lg" href="#pricing" id="hSecondary"></a>
-        </div>
-        <div class="stats reveal" id="hStats"></div>
+    <div class="dots" aria-hidden="true"></div>
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="wrap hero-in">
+      <span class="badge reveal" id="hBadgeBox"><b>New</b><span id="hBadge"></span><svg viewBox="0 0 24 24" width="12" height="12"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <h1 class="reveal" id="hH1">
+        <span id="hTitle"></span>
+        <span class="tile-i t1" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><defs><linearGradient id="gi1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--g1)"/><stop offset="1" stop-color="var(--g3)"/></linearGradient></defs><path d="M7 4.5v15l12-7.5z" fill="url(#gi1)"/></svg></span>
+        <br class="br-lg">
+        <span class="tile-i t2" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#e8ff8a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg></span>
+        <span class="soft" id="hTitleColor"></span>
+      </h1>
+      <p class="lead reveal" id="hSubtitle"></p>
+      <div class="hero-cta reveal">
+        <a class="btn light lg" href="/app" data-cta id="hPrimary"></a>
+        <a class="btn dark lg" href="#pricing"><span id="hSecondary"></span><svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 6l6 6-6 6z" fill="currentColor"/></svg></a>
       </div>
+      <div class="stats reveal" id="hStats"></div>
+    </div>
 
-      <!-- A small live demo of the studio: a prompt types itself, renders, and plays -->
-      <div class="demo reveal" id="demo" aria-hidden="true">
-        <div class="demo-card tilt">
-          <div class="demo-top"><i></i><i></i><i></i><span>New video</span></div>
-          <div class="demo-screen">
-            <div class="demo-frame" id="demoFrame"><div class="scene"><i class="sun"></i><i class="hill h1"></i><i class="hill h2"></i><i class="hill h3"></i><i class="bird b1"></i><i class="bird b2"></i></div></div>
-            <div class="demo-render" id="demoRender"><div class="ring"></div><span id="demoPct">0%</span></div>
-            <div class="demo-chip"><span class="dot"></span><span id="demoState">Writing prompt…</span></div>
+    <!-- the studio preview: tilts up flat as you scroll; a prompt types itself, renders and lands in the gallery -->
+    <div class="wrap">
+      <div class="frame-wrap" id="frameWrap">
+        <div class="frame" id="frame" aria-hidden="true">
+          <div class="fr-top"><i></i><i></i><i></i>
+            <div class="fr-tabs"><span class="on"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M7 5v14l11-7z" fill="currentColor"/></svg>Video</span><span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Image</span></div>
           </div>
-          <div class="demo-prompt"><span id="demoText"></span><b class="caret"></b></div>
-          <div class="demo-bar">
-            <span class="pill">16:9</span><span class="pill">10s</span><span class="pill">Sound</span>
-            <span class="demo-go">Generate</span>
+          <div class="fr-body">
+            <aside class="fr-side">
+              <div class="fr-brand"><span class="brand-mark sm"><svg viewBox="0 0 24 24" width="11" height="11"><path d="M6 4.5v15l13-7.5z" fill="currentColor"/></svg></span><span class="brand-name">Graphico AI Labs</span></div>
+              <span class="on"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Create</span>
+              <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>My videos</span>
+              <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</span>
+              <div class="fr-plan"><b>Creator pack</b><small>Valid 30 days</small></div>
+            </aside>
+            <div class="fr-main">
+              <div class="fr-crumbs">Create <span>›</span> New video</div>
+              <div class="fr-row">
+                <div class="fr-prompt">
+                  <small>Describe your video</small>
+                  <div class="fr-text"><span id="demoText"></span><b class="caret"></b></div>
+                  <div class="fr-opts"><span class="pill">16:9</span><span class="pill">10s</span><span class="pill">Sound on</span><span class="fr-go" id="demoGo">Generate</span></div>
+                </div>
+                <div class="fr-credits">
+                  <small>Credits left</small>
+                  <b id="demoCredits">1,200</b>
+                  <div class="fr-meter"><i id="demoMeter"></i></div>
+                  <small class="dim">This video: 10 credits</small>
+                </div>
+              </div>
+              <small class="fr-label">Your videos</small>
+              <div class="fr-gallery" id="demo">
+                <div class="fr-tile new"><div class="scene"><i class="sun"></i><i class="hill h1"></i><i class="hill h2"></i><i class="hill h3"></i><i class="bird b1"></i><i class="bird b2"></i></div><div class="fr-render"><div class="ring"></div><span id="demoPct">0%</span></div><span class="fr-chip"><i></i><em id="demoState">Waiting</em></span></div>
+                <div class="fr-tile p1"></div><div class="fr-tile p2"></div><div class="fr-tile p3"></div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="float f1"><b>Ready</b><span>in minutes</span></div>
-        <div class="float f2"><b>Refunded</b><span>if it fails</span></div>
       </div>
     </div>
   </section>
 
-  <div class="marquee" aria-hidden="true"><div class="marquee-track" id="marquee"></div></div>
-
-  <section class="section" id="showcase">
+  <!-- ── big sentence that lights up word by word as you scroll -->
+  <section class="section statement-sec">
     <div class="wrap">
-      <div class="head reveal"><span class="eyebrow">Showcase</span><h2 id="sTitle"></h2><p id="sText"></p></div>
-      <div class="showcase" id="sGrid"></div>
+      <p class="statement" id="statement"></p>
     </div>
+  </section>
+
+  <!-- ── showcase: two rows drifting in opposite directions -->
+  <section class="section" id="showcase">
+    <div class="wrap head reveal"><h2 id="sTitle"></h2><p id="sText"></p></div>
+    <div class="rows" id="sGrid"></div>
   </section>
 
   <section class="section" id="how">
     <div class="wrap">
-      <div class="head reveal"><span class="eyebrow">How it works</span><h2 id="stTitle"></h2></div>
-      <div class="steps" id="stGrid"><div class="steps-line" aria-hidden="true"><i id="stLine"></i></div></div>
+      <div class="head reveal"><h2 id="stTitle"></h2></div>
+      <div class="steps" id="stGrid"></div>
     </div>
   </section>
 
   <section class="section" id="features">
     <div class="wrap">
-      <div class="head reveal"><span class="eyebrow">Features</span><h2 id="fTitle"></h2></div>
-      <div class="cards features" id="fGrid"></div>
+      <div class="head reveal"><h2 id="fTitle"></h2></div>
+      <div class="bento" id="fGrid"></div>
     </div>
   </section>
 
   <section class="section" id="pricing">
-    <div class="pricing-glow" aria-hidden="true"></div>
     <div class="wrap">
-      <div class="head reveal"><span class="eyebrow">Pricing</span><h2 id="pTitle"></h2><p id="pText"></p></div>
-      <div class="len reveal" id="lenBox">
-        <span class="len-label" id="lenLabel"></span>
-        <div class="seg" id="lenSeg" role="radiogroup" aria-label="Video length"><i class="seg-pill" id="segPill"></i></div>
-      </div>
+      <div class="head reveal"><h2 id="pTitle"></h2><p id="pText"></p></div>
       <div class="plans" id="pGrid"></div>
       <p class="swipe-hint" aria-hidden="true">Swipe to see all packs →</p>
       <p class="small-print reveal" id="pNote"></p>
@@ -114,35 +137,41 @@
 
   <section class="section" id="faq">
     <div class="wrap narrow">
-      <div class="head reveal"><span class="eyebrow">FAQ</span><h2 id="qTitle"></h2></div>
+      <div class="head reveal"><h2 id="qTitle"></h2></div>
       <div class="faq" id="qList"></div>
     </div>
   </section>
 
   <section class="section" id="contact">
     <div class="wrap">
-      <div class="head reveal"><span class="eyebrow">Contact</span><h2 id="ctTitle"></h2><p id="ctText"></p></div>
+      <div class="head reveal"><h2 id="ctTitle"></h2><p id="ctText"></p></div>
       <div class="contact" id="ctGrid"></div>
     </div>
   </section>
 
   <section class="section final">
-    <div class="wrap">
-      <div class="final-card reveal">
-        <div class="final-glow" aria-hidden="true"></div>
-        <h2 id="cTitle"></h2><p id="cText"></p>
-        <a class="btn primary lg magnetic" href="/app" data-cta id="cButton"></a>
+    <div class="wrap final-in reveal">
+      <h2 id="cTitle"></h2><p id="cText"></p>
+      <div class="hero-cta">
+        <a class="btn light lg" href="/app" data-cta id="cButton"></a>
+        <a class="btn dark lg" href="#pricing">See pricing<svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 6l6 6-6 6z" fill="currentColor"/></svg></a>
       </div>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap foot-in">
-    <a class="brand" href="/" aria-label="Home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 4.5v15l14-7.5z" fill="currentColor"/></svg></span><span class="brand-name">Graphico AI Labs</span></a>
-    <nav class="foot-links" aria-label="Footer"><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#contact">Contact</a><a href="/app">Sign in</a></nav>
-    <span class="foot-copy" id="footText"></span>
+  <div class="wrap foot-grid">
+    <div class="foot-about">
+      <a class="brand" href="/" aria-label="Home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 4.5v15l13-7.5z" fill="currentColor"/></svg></span><span class="brand-name">Graphico AI Labs</span></a>
+      <p id="footTag">AI videos and images from a single sentence.</p>
+    </div>
+    <div class="foot-col"><h4>Product</h4><a href="#showcase">Showcase</a><a href="#features">Features</a><a href="#pricing">Pricing</a></div>
+    <div class="foot-col"><h4>Help</h4><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+    <div class="foot-col"><h4>Account</h4><a href="/app">Log in</a><a href="/app" data-cta-plain>Start creating</a></div>
   </div>
+  <div class="wrap foot-bottom"><span id="footText"></span><span>Made for creators</span></div>
+  <div class="wordmark" aria-hidden="true"><span class="brand-name">Graphico AI Labs</span></div>
 </footer>
 
 <script src="/shared/home.js"></script>

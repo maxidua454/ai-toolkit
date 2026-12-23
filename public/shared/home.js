@@ -6,13 +6,13 @@
 // ─────────────────────────────────────────────────────────────
 (function (root, make) { if (typeof module === "object") module.exports = make(); else root.StudioHome = make(); })(this, () => {
   // Bump when the starting texts change a lot: older saved pages then start from the new texts.
-  const VERSION = 2;
+  const VERSION = 3;
   const DEFAULT_HOME = {
     v: VERSION,
-    badge: "Seedance 2.5 is here",
+    badge: "Seedance 2.5 is here: cinematic video with sound",
     title: "Create cinematic AI videos",
     titleColor: "from a single sentence",
-    subtitle: "Describe a scene, add your own images, video or audio, and get a finished video with sound, or a stunning image in seconds. One credit balance for everything. Failed generations are always refunded.",
+    subtitle: "Describe a scene and get a finished video with sound, or a stunning image in seconds. One credit balance for everything. Failed generations are always refunded.",
     ctaPrimary: "Start creating",
     ctaSecondary: "See pricing",
     ctaLink: "",
@@ -21,6 +21,7 @@
       { value: "Sound", label: "Included in videos" },
       { value: "100%", label: "Refund if a generation fails" },
     ],
+    statement: "Cameras, crews, editing, music and voice-overs. One video used to need all of that. Now it needs one sentence.",
     showcaseTitle: "Made with Graphico AI Labs",
     showcaseText: "A few things you can make. Every one started as a sentence.",
     showcase: [
@@ -31,13 +32,13 @@
       { url: "", caption: "Portrait photo with soft studio light" },
       { url: "", caption: "A paper boat floats down a stream in a sunny park" },
     ],
-    stepsTitle: "From idea to video in three steps",
+    stepsTitle: "Idea to video. Three steps.",
     steps: [
       { title: "Describe it", text: "Write what you want to see. Add images, video or audio as references if you like." },
       { title: "Choose quality", text: "Pick quality and length. You see the exact price in credits before you start." },
       { title: "Download", text: "Your video or image is ready in minutes. Download it and use it anywhere." },
     ],
-    featuresTitle: "Everything you need to create",
+    featuresTitle: "One place for everything you make.",
     features: [
       { title: "Sound included", text: "Videos come with matching sound, music and spoken dialogue." },
       { title: "Use your own references", text: "Bring images, clips or audio and mention them in your prompt." },
@@ -46,8 +47,8 @@
       { title: "Clear prices", text: "One credit balance for videos and images. The cost is shown before you click." },
       { title: "Fast results", text: "Most videos are ready in a few minutes; images in seconds." },
     ],
-    pricingTitle: "Simple credit packs",
-    pricingText: "Pick a pack and see exactly how many videos you get. Credits work for all your videos and images.",
+    pricingTitle: "Simple packs. More videos.",
+    pricingText: "Every pack shows exactly how many videos you can make. Credits work for all your videos and images.",
     videoName: "Seedance 2.5",
     videoRate: "1",
     plans: [
@@ -60,10 +61,10 @@
       { name: "Agency", price: "$299.99", credits: "18000", note: "For high-volume production", badge: "" },
     ],
     pricingNote: "All packs are valid for 30 days. Credits work across everything you create. Failed generations are refunded automatically.",
-    faqTitle: "Questions",
+    faqTitle: "Questions, answered.",
     faq: [
       { q: "What are credits?", a: "Credits are what you spend to make videos and images. The price in credits is shown before you generate, so there are no surprises." },
-      { q: "How many videos do I get?", a: "Every pack shows it: pick 10, 15 or 30 seconds above the packs and you see how many Seedance 2.5 videos your credits make. Other video and image options use a different number of credits." },
+      { q: "How many videos do I get?", a: "Every pack lists how many Seedance 2.5 videos of 10, 20 or 30 seconds its credits make. You can mix lengths, and use the same credits for images. Other video and image options use a different number of credits." },
       { q: "How long do my credits last?", a: "Every pack is valid for 30 days from the moment you buy it." },
       { q: "What if a generation fails?", a: "You get every credit back automatically. You only pay for results." },
       { q: "Can I use the videos commercially?", a: "Yes, what you make is yours to use in your projects, ads and social media." },
@@ -73,8 +74,8 @@
     contactText: "Questions about packs, bigger volumes or your account? We are here to help.",
     contactEmail: "",
     contactWhatsapp: "",
-    ctaTitle: "Ready to create?",
-    ctaText: "Turn your next idea into a video in minutes.",
+    ctaTitle: "Your next idea. Ready in minutes.",
+    ctaText: "Sign up in seconds and pick a pack when you are ready.",
     footer: "",
   };
 
@@ -82,6 +83,7 @@
   // list = repeated cards; count = how many boxes the form offers (empty ones are hidden on the page).
   const SECTIONS = [
     { title: "Top of the page", text: "The first thing visitors see", fields: [
+      ["statement", "Big sentence under the preview (lights up word by word)", { long: true, wide: true }],
       ["badge", "Small badge above the title", { help: "Empty = hidden" }], ["title", "Title"], ["titleColor", "Title, coloured part"],
       ["subtitle", "Text under the title", { long: true }], ["ctaPrimary", "Main button"], ["ctaSecondary", "Second button", { help: "Scrolls to the prices. Empty = hidden" }],
       ["ctaLink", "Where the main button goes", { help: "Empty = the sign-in page. Or a WhatsApp / https:// / mailto: link", wide: true }],
