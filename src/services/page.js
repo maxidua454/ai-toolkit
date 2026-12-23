@@ -18,8 +18,10 @@ const SITE_URL = (process.env.SITE_URL || "https://graphicoailabs.com").replace(
 async function homePage(signedIn = false) {
   const s = await settings().catch(() => ({ site: DEFAULT_SITE, catalog: DEFAULT_CATALOG, defaultModel: "studio" })), { site } = s;
   // the packs from the home page, so a pack picked there is still shown at sign-up
-  const plans = (fullHome(s.home).plans || []).filter((x) => x.name).map(({ name, price, credits }) => ({ name, price, credits }));
-  const data = JSON.stringify({ site, catalog: s.catalog, defaultModel: s.defaultModel, plans, signedIn }).replace(/</g, "\\u003c");
+  const home = fullHome(s.home);
+  const plans = (home.plans || []).filter((x) => x.name).map(({ name, price, credits }) => ({ name, price, credits }));
+  const slides = (home.signSlides || []).filter((x) => x.title || x.text); // the sign-in page messages (admin → Home page)
+  const data = JSON.stringify({ site, catalog: s.catalog, defaultModel: s.defaultModel, plans, slides, signedIn }).replace(/</g, "\\u003c");
   const page = signedIn ? html : html.replace('<div class="auth" id="auth" hidden>', '<div class="auth" id="auth">');
   return page
     .replace('<html lang="en">', () => `<html lang="en" data-theme="${esc(site.theme)}" data-auth="${signedIn ? "in" : "out"}">`)

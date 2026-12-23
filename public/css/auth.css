@@ -127,3 +127,4 @@
 @media (max-width: 340px) { .auth-names { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .auth, .auth *, .auth *::before { animation: none !important; } .art-dots .on i { width: 100%; } }
 .auth .brand-name { display: inline !important; }
+.art-copy h2 { max-width: 12ch; text-wrap: balance; }

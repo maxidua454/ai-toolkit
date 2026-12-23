@@ -42,7 +42,7 @@
   const isVideo = (u) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u);
   const media = (s) => !s.url ? `<div class="ph"></div>` : isVideo(s.url) ? `<video src="${esc(s.url)}"${s.poster ? ` poster="${esc(s.poster)}"` : ""} muted loop playsinline preload="none"></video>` : `<img src="${esc(s.url)}" alt="${esc(s.caption || "")}" loading="lazy">`;
   const shots = (H.showcase || []).filter(has);
-  const tile = (s, i, clone) => `<figure class="tile${clone ? " clone" : ""}" style="--h:${((i * 37) % 80) - 40}deg"${clone ? ' aria-hidden="true"' : ""}>${media(s)}${s.caption ? `<figcaption>${esc(s.caption)}</figcaption>` : ""}</figure>`;
+  const tile = (s, i, clone) => `<figure class="tile${clone ? " clone" : ""}" style="--h:${((i * 37) % 80) - 40}deg"${clone ? ' aria-hidden="true"' : ""}>${media(s)}${s.madeWith ? `<span class="made"><i aria-hidden="true"></i>${esc(s.madeWith)}</span>` : ""}${s.caption ? `<figcaption>${esc(s.caption)}</figcaption>` : ""}</figure>`;
   // videos slide in the first row, pictures in the second (one row if there is only one kind)
   const vids = shots.filter((s) => !s.url || isVideo(s.url)), pics = shots.filter((s) => s.url && !isVideo(s.url));
   const [rowA, rowB] = vids.length && pics.length ? [vids, pics] : [shots, []], half = rowA.length;
@@ -65,9 +65,20 @@
     '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5c0-1 1.3-2 3-2s3 .8 3 2-1.3 1.8-3 2.2-3 1-3 2.3 1.3 2 3 2 3-1 3-2"/>',
     '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   ];
+  // A small live picture inside each feature card (by position; the texts stay the owner's)
+  const SHOT = "https://media.graphicoailabs.com/showcase/";
+  const bars = Array.from({ length: 34 }, (_, i) => `<i style="--i:${i};--h:${(30 + ((i * 37) % 70))}%"></i>`).join("");
+  const FX = [
+    `<div class="fx fx-sound"><div class="fx-thumb"><img src="${SHOT}01-fur-jacket.jpg" alt="" loading="lazy"><span class="fx-badge"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M11 5 6 9H2v6h4l5 4V5z"/></svg>Sound on</span></div><div class="fx-wave">${bars}</div><div class="fx-tags"><span>Music</span><span>Voice</span><span>Effects</span></div></div>`,
+    `<div class="fx fx-refs"><figure style="--r:-12deg;--x:-58px"><img src="${SHOT}img-01.jpg" alt="" loading="lazy"><b>@Image1</b></figure><figure style="--r:0deg;--x:0px"><img src="${SHOT}05-green-dress.jpg" alt="" loading="lazy"><b>@Image2</b></figure><figure style="--r:12deg;--x:58px"><img src="${SHOT}img-06.jpg" alt="" loading="lazy"><b>@Image3</b></figure></div>`,
+    `<div class="fx fx-shape"><div class="fx-frame"><span class="l1">16:9</span><span class="l2">9:16</span><span class="l3">1:1</span></div></div>`,
+    `<div class="fx fx-refund"><div class="fx-receipt"><div class="r1"><span class="dot bad">✕</span>Generation failed<em>−30</em></div><div class="r2"><span class="dot ok">✓</span>Credits returned<em>+30</em></div><div class="r3">Balance <b><span class="b1">1,170</span><span class="b2">1,200</span></b> credits</div></div></div>`,
+    `<div class="fx fx-price"><div class="fx-bar"><span class="pill">16:9</span><span class="pill">720p</span><span class="pill fx-len"><span class="s1">10s</span><span class="s2">20s</span><span class="s3">30s</span></span><span class="fx-cost">Costs <b><span class="s1">10</span><span class="s2">20</span><span class="s3">30</span></b> credits</span><span class="fx-go">Generate</span></div></div>`,
+    `<div class="fx fx-fast"><div class="fx-ring"><span><b class="t1">Generating</b><b class="t2">Ready ✓</b></span></div></div>`,
+  ];
   put("#fTitle", H.featuresTitle);
   const feats = (H.features || []).filter(has);
-  $("#fGrid").innerHTML = feats.map((f, i) => `<article class="card reveal" style="--d:${(i % 3) * 0.07}s"><span class="icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[i % ICONS.length]}</svg></span><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></article>`).join("");
+  $("#fGrid").innerHTML = feats.map((f, i) => `<article class="card reveal${FX[i] ? " has-fx" : ""}" style="--d:${(i % 3) * 0.07}s">${FX[i] || ""}<span class="icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[i % ICONS.length]}</svg></span><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></article>`).join("");
   $("#fGrid").classList.toggle("six", feats.length === 6);
   $("#features").hidden = !feats.length;
 
@@ -75,9 +86,12 @@
   put("#pTitle", H.pricingTitle); put("#pText", H.pricingText); put("#pNote", H.pricingNote);
   const plans = (H.plans || []).filter(has);
   const rate = num(H.videoRate), vname = H.videoName || "";
-  const LENGTHS = [10, 20, 30];
+  // the lengths counted on each pack, the lines under them and the button text all come from admin → Home page
+  const LENGTHS = String(H.videoLengths || "10, 20, 30").split(/[^\d]+/).map(Number).filter((n) => n > 0).slice(0, 5);
   const count = (p, s) => (rate > 0 ? Math.floor(num(p.credits) / (rate * s)) : 0);
-  const showCounts = !!(vname && rate > 0);
+  const showCounts = !!(vname && rate > 0 && LENGTHS.length);
+  const perks = (H.packPerks || []).filter((x) => x.text).map((x) => `<li>${CHECK}${esc(x.text)}</li>`).join("");
+  const button = (p) => String(H.packButton || "Get {name}").replace(/\{name\}/g, p.name);
   const popular = plans.findIndex((p) => /popular/i.test(p.badge)), hot = popular >= 0 ? popular : plans.findIndex((p) => p.badge);
   $("#pGrid").innerHTML = plans.map((p, i) => `<article class="plan reveal${i === hot ? " hot" : ""}" style="--d:${(i % 4) * 0.07}s">
       <div class="plan-top"><h3>${esc(p.name)}</h3>${p.badge ? `<span class="tag">${esc(p.badge)}</span>` : ""}</div>
@@ -88,8 +102,8 @@
         <div class="vids-head"><span class="vm"><svg viewBox="0 0 24 24" width="11" height="11"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span>${esc(vname)} videos</div>
         <ul>${LENGTHS.map((s) => `<li>${CHECK}<b>${fmt(count(p, s))}</b> videos of ${s} seconds</li>`).join("")}</ul>
       </div>` : ""}
-      <ul class="perks"><li>${CHECK}Valid for 30 days</li><li>${CHECK}Videos and images</li><li>${CHECK}Failed ones refunded</li></ul>
-      <a class="btn ${i === hot ? "dark" : "light"}" href="${esc(H.ctaLink ? link : `/app?signup=1&pack=${encodeURIComponent(p.name)}`)}"${target}>Get ${esc(p.name)}</a></article>`).join("");
+      ${perks ? `<ul class="perks">${perks}</ul>` : `<div class="perks"></div>`}
+      <a class="btn ${i === hot ? "dark" : "light"}" href="${esc(H.ctaLink ? link : `/app?signup=1&pack=${encodeURIComponent(p.name)}`)}"${target}>${esc(button(p))}</a></article>`).join("");
   $("#pricing").hidden = !plans.length;
 
   // ── faq (one open at a time)
@@ -116,6 +130,7 @@
 
   // ── bottom
   put("#cTitle", H.ctaTitle); put("#cText", H.ctaText);
+  put("#footTag", H.footerTagline);
   $("#footText").textContent = H.footer || `© ${new Date().getFullYear()} ${site.name}`;
 
   // ═════════ motion ═════════
@@ -165,7 +180,8 @@
   }, { passive: true });
 
   // ── the preview demo: type a prompt → Generate → render → the video lands, credits go down
-  const PROMPTS = ["Golden hour drone shot over a misty mountain lake", "A model spins in a green floral dress, soft studio light", "Product shot: a perfume bottle on black marble, slow push in"];
+  const PROMPTS = (H.demoPrompts || []).map((x) => x.text).filter(Boolean);
+  if (!PROMPTS.length) PROMPTS.push("Golden hour drone shot over a misty mountain lake");
   const tEl = $("#demoText"), stEl = $("#demoState"), pctEl = $("#demoPct"), demo = $("#demo"), go = $("#demoGo"), cr = $("#demoCredits"), meter = $("#demoMeter");
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let k = 0, credits = 1200;

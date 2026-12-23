@@ -119,12 +119,7 @@ $("#authForm").addEventListener("submit", async (e) => {
 $("#authForm").dataset.ready = "1"; // the form works from here on (before this, pressing Enter does nothing)
 
 // The left panel: a few messages that rotate, with progress dashes and a pause button
-const SLIDES = [
-  { word: "CREATE", title: "AI videos,<br>images &amp; ads", text: "Describe a scene and get a finished video with sound, or a stunning image in seconds." },
-  { word: "ANIMATE", title: "Cinematic video<br>with sound", text: "Camera moves, music and spoken lines, all from your prompt. Up to 30 seconds." },
-  { word: "DESIGN", title: "Product shots<br>&amp; lookbooks", text: "Bring your own photos as references and turn them into ads that stop the scroll." },
-  { word: "SAVE", title: "Pay only<br>for results", text: "One credit balance for everything. If a generation fails, your credits come straight back." },
-];
+const SLIDES = (window.STUDIO_START.slides || []).length ? window.STUDIO_START.slides : [{ word: "CREATE", title: "AI videos, images & ads", text: "Describe a scene and get a finished video with sound, or a stunning image in seconds." }];
 let slide = 0, artOn = false, paused = false;
 $("#artDots").innerHTML = SLIDES.map((_, i) => `<button type="button" data-slide="${i}" aria-label="Show message ${i + 1}"><i></i></button>`).join("");
 function showSlide(i) {
@@ -132,7 +127,7 @@ function showSlide(i) {
   const s = SLIDES[slide], art = $(".auth-art");
   art.classList.remove("swap"); void art.offsetWidth; art.classList.add("swap");
   art.dataset.slide = slide;
-  $("#artWord").textContent = s.word; $("#artTitle").innerHTML = s.title; $("#artText").textContent = s.text;
+  $("#artWord").textContent = s.word || ""; $("#artTitle").textContent = s.title || ""; $("#artText").textContent = s.text || "";
   $("#artDots").querySelectorAll("button").forEach((b, n) => { b.classList.toggle("on", n === slide); b.classList.toggle("done", n < slide); });
 }
 // the next message comes when the current dash has filled (pausing freezes the dash, so it waits too)

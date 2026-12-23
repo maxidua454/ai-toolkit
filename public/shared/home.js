@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 (function (root, make) { if (typeof module === "object") module.exports = make(); else root.StudioHome = make(); })(this, () => {
   // Bump when the starting texts change a lot: older saved pages then start from the new texts.
-  const VERSION = 4;
+  const VERSION = 5;
   const DEFAULT_HOME = {
     v: VERSION,
     badge: "Seedance 2.5 is here: cinematic video with sound",
@@ -23,23 +23,23 @@
     ],
     statement: "Cameras, crews, editing, music and voice-overs. One video used to need all of that. Now it needs one sentence.",
     showcaseTitle: "Made with Graphico AI Labs",
-    showcaseText: "Real ads and lookbooks. Every one started as a sentence.",
+    showcaseText: "Made on Graphico AI Labs with Seedance 2.5, HappyWan, Seedream 5.5, GPT Image 2 and Nano Banana Pro. Every one started as a sentence.",
     showcase: [
-      { url: "https://media.graphicoailabs.com/showcase/01-fur-jacket.mp4", poster: "https://media.graphicoailabs.com/showcase/01-fur-jacket.jpg", caption: "Faux fur jacket try-on" },
-      { url: "https://media.graphicoailabs.com/showcase/02-leopard-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/02-leopard-dress.jpg", caption: "Leopard slip dress reveal" },
-      { url: "https://media.graphicoailabs.com/showcase/04-floral-dress.mp4?v=2", poster: "https://media.graphicoailabs.com/showcase/04-floral-dress.jpg", caption: "Floral mini dress lookbook" },
-      { url: "https://media.graphicoailabs.com/showcase/05-green-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/05-green-dress.jpg", caption: "Green floral dress, studio shoot" },
-      { url: "https://media.graphicoailabs.com/showcase/06-green-dress-spin.mp4", poster: "https://media.graphicoailabs.com/showcase/06-green-dress-spin.jpg", caption: "Green dress, playful spin" },
-      { url: "https://media.graphicoailabs.com/showcase/07-claw-machine-ad.mp4?v=2", poster: "https://media.graphicoailabs.com/showcase/07-claw-machine-ad.jpg", caption: "Claw-machine fashion ad" },
-      { url: "https://media.graphicoailabs.com/showcase/08-carousel-ad.mp4", poster: "https://media.graphicoailabs.com/showcase/08-carousel-ad.jpg", caption: "Dreamy carousel dress ad" },
-      { url: "https://media.graphicoailabs.com/showcase/09-garden-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/09-garden-dress.jpg", caption: "Garden-to-closet dress ad" },
-      { url: "https://media.graphicoailabs.com/showcase/img-01.jpg", poster: "", caption: "Doll and mirror dress ad" },
-      { url: "https://media.graphicoailabs.com/showcase/img-02.jpg", poster: "", caption: "Monsters applaud the dress" },
-      { url: "https://media.graphicoailabs.com/showcase/img-03.jpg", poster: "", caption: "Mirror heart dress ad" },
-      { url: "https://media.graphicoailabs.com/showcase/img-04.jpg", poster: "", caption: "Doll in a red dress ad" },
-      { url: "https://media.graphicoailabs.com/showcase/img-05.jpg", poster: "", caption: "Dinner party ad in Spanish" },
-      { url: "https://media.graphicoailabs.com/showcase/img-06.jpg", poster: "", caption: "The dress that hugs you" },
-      { url: "https://media.graphicoailabs.com/showcase/img-07.jpg", poster: "", caption: "Puppet and dating app ad" },
+      { url: "https://media.graphicoailabs.com/showcase/01-fur-jacket.mp4", poster: "https://media.graphicoailabs.com/showcase/01-fur-jacket.jpg", caption: "Faux fur jacket try-on", madeWith: "Seedance 2.5" },
+      { url: "https://media.graphicoailabs.com/showcase/02-leopard-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/02-leopard-dress.jpg", caption: "Leopard slip dress reveal", madeWith: "Seedance 2.5" },
+      { url: "https://media.graphicoailabs.com/showcase/04-floral-dress.mp4?v=2", poster: "https://media.graphicoailabs.com/showcase/04-floral-dress.jpg", caption: "Floral mini dress lookbook", madeWith: "HappyWan" },
+      { url: "https://media.graphicoailabs.com/showcase/05-green-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/05-green-dress.jpg", caption: "Green floral dress, studio shoot", madeWith: "Seedance 2.5" },
+      { url: "https://media.graphicoailabs.com/showcase/06-green-dress-spin.mp4", poster: "https://media.graphicoailabs.com/showcase/06-green-dress-spin.jpg", caption: "Green dress, playful spin", madeWith: "HappyWan" },
+      { url: "https://media.graphicoailabs.com/showcase/07-claw-machine-ad.mp4?v=2", poster: "https://media.graphicoailabs.com/showcase/07-claw-machine-ad.jpg", caption: "Claw-machine fashion ad", madeWith: "Seedance 2.5" },
+      { url: "https://media.graphicoailabs.com/showcase/08-carousel-ad.mp4", poster: "https://media.graphicoailabs.com/showcase/08-carousel-ad.jpg", caption: "Dreamy carousel dress ad", madeWith: "HappyWan" },
+      { url: "https://media.graphicoailabs.com/showcase/09-garden-dress.mp4", poster: "https://media.graphicoailabs.com/showcase/09-garden-dress.jpg", caption: "Garden-to-closet dress ad", madeWith: "Seedance 2.5" },
+      { url: "https://media.graphicoailabs.com/showcase/img-01.jpg", poster: "", caption: "Doll and mirror dress ad", madeWith: "Nano Banana Pro" },
+      { url: "https://media.graphicoailabs.com/showcase/img-02.jpg", poster: "", caption: "Monsters applaud the dress", madeWith: "GPT Image 2" },
+      { url: "https://media.graphicoailabs.com/showcase/img-03.jpg", poster: "", caption: "Mirror heart dress ad", madeWith: "Seedream 5.5" },
+      { url: "https://media.graphicoailabs.com/showcase/img-04.jpg", poster: "", caption: "Doll in a red dress ad", madeWith: "Nano Banana Pro" },
+      { url: "https://media.graphicoailabs.com/showcase/img-05.jpg", poster: "", caption: "Dinner party ad in Spanish", madeWith: "GPT Image 2" },
+      { url: "https://media.graphicoailabs.com/showcase/img-06.jpg", poster: "", caption: "The dress that hugs you", madeWith: "Seedream 5.5" },
+      { url: "https://media.graphicoailabs.com/showcase/img-07.jpg", poster: "", caption: "Puppet and dating app ad", madeWith: "GPT Image 2" },
     ],
     stepsTitle: "Idea to video. Three steps.",
     steps: [
@@ -70,6 +70,20 @@
       { name: "Agency", price: "$299.99", credits: "18000", note: "For high-volume production", badge: "" },
     ],
     pricingNote: "All packs are valid for 30 days. Credits work across everything you create. Failed generations are refunded automatically.",
+    videoLengths: "10, 20, 30",
+    packButton: "Get {name}",
+    packPerks: [{ text: "Valid for 30 days" }, { text: "Videos and images" }, { text: "Failed ones refunded" }],
+    demoPrompts: [
+      { text: "Golden hour drone shot over a misty mountain lake" },
+      { text: "A woman spins in a green floral dress, soft studio light" },
+      { text: "Product shot: a perfume bottle on black marble, slow push in" },
+    ],
+    signSlides: [
+      { word: "CREATE", title: "AI videos, images & ads", text: "Describe a scene and get a finished video with sound, or a stunning image in seconds." },
+      { word: "ANIMATE", title: "Cinematic video with sound", text: "Camera moves, music and spoken lines, all from your prompt. Up to 30 seconds." },
+      { word: "DESIGN", title: "Product shots & lookbooks", text: "Bring your own photos as references and turn them into ads that stop the scroll." },
+      { word: "SAVE", title: "Pay only for results", text: "One credit balance for everything. If a generation fails, your credits come straight back." },
+    ],
     faqTitle: "Questions, answered.",
     faq: [
       { q: "What are credits?", a: "Credits are what you spend to make videos and images. The price in credits is shown before you generate, so there are no surprises." },
@@ -86,6 +100,7 @@
     ctaTitle: "Your next idea. Ready in minutes.",
     ctaText: "Sign up in seconds and pick a pack when you are ready.",
     footer: "",
+    footerTagline: "AI videos and images from a single sentence.",
   };
 
   // What admin → Home page shows, section by section. [key, label, options]
@@ -98,18 +113,22 @@
       ["ctaLink", "Where the main button goes", { help: "Empty = the sign-in page. Or a WhatsApp / https:// / mailto: link", wide: true }],
     ], list: { key: "stats", count: 3, label: "Number", fields: [["value", "Big text"], ["label", "Small text"]] } },
     { title: "Showcase", text: "Sample videos and images. Paste an https:// link to an .mp4 video or an image. Videos slide in the first row, images in the second", fields: [["showcaseTitle", "Title"], ["showcaseText", "Text", { long: true }]],
-      list: { key: "showcase", count: 24, label: "Sample", fields: [["url", "Video or image link"], ["poster", "Cover image for a video", { help: "Optional: shown while the video loads" }], ["caption", "Caption"]] } },
+      list: { key: "showcase", count: 24, label: "Sample", fields: [["url", "Video or image link"], ["poster", "Cover image for a video", { help: "Optional: shown while the video loads" }], ["caption", "Caption"], ["madeWith", "Made with", { help: "e.g. Seedance 2.5, HappyWan, Seedream 5.5, GPT Image 2, Nano Banana Pro. Empty = no tag" }]] } },
     { title: "How it works", text: "", fields: [["stepsTitle", "Title"]], list: { key: "steps", count: 4, label: "Step", fields: [["title", "Title"], ["text", "Text", { long: true }]] } },
     { title: "Features", text: "", fields: [["featuresTitle", "Title"]], list: { key: "features", count: 9, label: "Feature", fields: [["title", "Title"], ["text", "Text", { long: true }]] } },
     { title: "Pricing", text: "Your credit packs. Each pack shows how many videos its credits make (credits ÷ credits per second ÷ length)", fields: [
       ["pricingTitle", "Title"], ["pricingText", "Text", { long: true }],
       ["videoName", "Video model counted on the packs", { help: "e.g. Seedance 2.5" }], ["videoRate", "Its credits per second", { help: "e.g. 1" }],
+      ["videoLengths", "Video lengths counted on each pack (seconds)", { help: "e.g. 10, 20, 30" }], ["packButton", "Pack button text", { help: "{name} becomes the pack name, e.g. Get {name}" }],
       ["pricingNote", "Small print under the packs", { long: true, wide: true }]],
       list: { key: "plans", count: 8, label: "Pack", fields: [["name", "Name"], ["price", "Price"], ["credits", "Credits", { help: "A number, e.g. 1200" }], ["note", "Short note"], ["badge", "Badge", { help: "e.g. Most popular. Empty = none" }]] } },
+    { title: "Lines on every pack card", text: "Shown with a tick under the video counts, on all packs", fields: [], list: { key: "packPerks", count: 6, label: "Line", fields: [["text", "Text"]] } },
+    { title: "Live demo prompts", text: "The prompts that type themselves in the studio preview at the top", fields: [], list: { key: "demoPrompts", count: 6, label: "Prompt", fields: [["text", "Prompt", { wide: true }]] } },
+    { title: "Sign-in page messages", text: "The messages that rotate on the left of the sign-in and sign-up page", fields: [], list: { key: "signSlides", count: 6, label: "Message", fields: [["word", "Big faded word", { help: "e.g. CREATE" }], ["title", "Title"], ["text", "Text", { long: true }]] } },
     { title: "Questions (FAQ)", text: "", fields: [["faqTitle", "Title"]], list: { key: "faq", count: 8, label: "Question", fields: [["q", "Question"], ["a", "Answer", { long: true }]] } },
     { title: "Contact", text: "Empty boxes show “Coming soon”", fields: [["contactTitle", "Title"], ["contactText", "Text", { long: true }],
       ["contactEmail", "Email", { help: "e.g. support@yourdomain.com" }], ["contactWhatsapp", "WhatsApp number or link", { help: "e.g. +1 555 123 4567 or https://wa.me/…" }]] },
-    { title: "Bottom of the page", text: "", fields: [["ctaTitle", "Title"], ["ctaText", "Text", { long: true }], ["footer", "Footer text", { help: "Empty = © year and your site name" }]] },
+    { title: "Bottom of the page", text: "", fields: [["ctaTitle", "Title"], ["ctaText", "Text", { long: true }], ["footer", "Footer text", { help: "Empty = © year and your site name" }], ["footerTagline", "Footer line under the logo"]] },
   ];
 
   const MAX = 2000;

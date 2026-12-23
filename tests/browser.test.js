@@ -40,7 +40,7 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   ok("price shown before generating: 10s = 30", (await txt("#estimate")) === "Costs 30 credits", await txt("#estimate"));
   ok("no Auto length", !/Auto length/.test(await ev("document.body.innerHTML")));
   await click("#modelBtn"); const pop = await txt("#modelPop"); ok("6 models with prices, no provider names, no Grok, no 3K", /Studio Video/.test(pop) && /HappyWan/.test(pop) && /Seedream 5\.5/.test(pop) && /GPT Image 2/.test(pop) && /Nano Banana Pro/.test(pop) && /10 \/ sec/.test(pop) && !/20 \/ sec/.test(pop) && /Veo 3\.1[\s\S]*16 \/ video[\s\S]*18 \/ video/.test(pop) && !/muse|kie|grok|3K/i.test(pop), pop); await shot("cr-models.png");
-  ok("no Muse or kie.ai in the files customers load", !/muse|kie\.ai|redpanda|happywan|seedream/i.test(((await Promise.all(["/", ...fs.readdirSync(D + "public", { recursive: true }).map((x) => "/" + x.replace(/\\/g, "/")).filter((x) => /\.(js|css|html)$/.test(x) && !x.startsWith("/admin/"))].map(async (p) => (await fetch(B + p)).text()))).join("").replace(/window\.(STUDIO|HOME)_START = .*/g, ""))));
+  ok("no provider names (Muse, kie.ai, BeatAPI) in the files customers load", !/muse|kie\.ai|redpanda|beatapi/i.test(((await Promise.all(["/", ...fs.readdirSync(D + "public", { recursive: true }).map((x) => "/" + x.replace(/\\/g, "/")).filter((x) => /\.(js|css|html)$/.test(x) && !x.startsWith("/admin/"))].map(async (p) => (await fetch(B + p)).text()))).join("").replace(/window\.(STUDIO|HOME)_START = .*/g, ""))));
   await click(`[data-model="pro"][data-q="720p"]`); ok("HappyWan has no 1080p", await ev(`!document.querySelector('[data-model="pro"][data-q="1080p"]')`));
   ok("length goes up to 45s", await ev(`document.getElementById('durRange').max === '45'`));
   const gen = async (p) => { const c = await ev(`document.querySelectorAll('.card').length`); await type("#prompt", p); await click("#generateBtn"); await until(() => ev(`document.querySelectorAll('.card').length > ${c}`)); };
@@ -78,7 +78,9 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   await sleep(1200);
   const homeText = await txt("body");
   ok("home page: title, 3 numbers, samples, steps, features, packs and questions all shown", /Create cinematic AI videos/.test(homeText) && await ev("document.querySelectorAll('#hStats .stat').length === 3 && document.querySelectorAll('#sGrid .tile:not(.clone)').length === 15 && document.querySelectorAll('#sGrid .tile:not(.clone) video[poster]').length === 8 && document.querySelectorAll('#sGrid .row').length === 2 && document.querySelectorAll('#stGrid .step').length === 3 && document.querySelectorAll('#fGrid .card').length === 6 && document.querySelectorAll('#pGrid .plan').length === 7 && document.querySelectorAll('#qList details').length === 6 && document.querySelectorAll('#ctGrid .card').length === 3"), homeText.slice(0, 300));
-  ok("home page: no model names except the one counted on the packs, no model count, no model section — not even hidden in the page source", !/studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b/i.test(await ev("document.documentElement.outerHTML")), (await ev("document.documentElement.outerHTML")).match(/.{40}(studio video|happywan|seedream|veo|muse|grok|AI models|#models|\bmodels?\b).{40}/i)?.[0]);
+  { const src = await ev("document.documentElement.outerHTML"); const bad = /studio video|veo|muse|grok|kie|beatapi|redpanda|AI models|#models|\bmodels?\b/i;
+    ok("home page: only the 5 approved tool names (Seedance 2.5, HappyWan, Seedream 5.5, GPT Image 2, Nano Banana Pro); no other model or provider names, no model count, even in the page source", !bad.test(src) && /Seedance 2\.5/.test(src) && /HappyWan/.test(src) && /Seedream 5\.5/.test(src) && /GPT Image 2/.test(src) && /Nano Banana Pro/.test(src), src.match(new RegExp(".{40}(" + bad.source + ").{40}", "i"))?.[0]); }
+  ok("each showcase card shows what made it", await ev("document.querySelectorAll('#sGrid .tile:not(.clone) .made').length === 15"));
   ok("home page: no provider names or costs", !/kie|muse|redpanda|creditsConsumed|unitCosts|minRates/i.test(await ev("document.documentElement.outerHTML")));
   ok("home page: sections fade in as you scroll", await ev("document.querySelector('.hero h1').classList.contains('in')"));
   ok("home page buttons go to create-account", await ev("[...document.querySelectorAll('[data-cta]')].every((a) => a.getAttribute('href') === '/app?signup=1')"));
@@ -90,10 +92,13 @@ const stop = (c) => { srv.kill(); chrome.kill(); process.exit(c); };
   // the owner changes it from admin → Home page
   await send("Page.navigate", { url: B + "/admin/#/home" }); await until(() => ev("!!document.getElementById('saveHome')"));
   await type("#hm_title", "Make magic"); await type("#hm_ctaLink", "javascript:alert(1)"); await type("#hm_plans_7_name", "Enterprise"); await type("#hm_plans_7_price", "$999");
+  await type("#hm_plans_0_price", "$5.99"); await type("#hm_packPerks_0_text", "Valid for 60 days"); await type("#hm_videoLengths", "5, 15"); await type("#hm_packButton", "Buy {name}"); await type("#hm_signSlides_0_title", "Hello creators");
   await click("#saveHome"); await until(async () => (await req("a", "GET", "/api/admin/snapshot")).d.settings.home.title === "Make magic");
   { const h = (await req("a", "GET", "/api/admin/snapshot")).d.settings.home; ok("admin → Home page saves; a javascript: link is made safe; an 8th pack is added", h.plans.length === 8 && h.plans[7].name === "Enterprise" && !/^javascript:/i.test(h.ctaLink), { ctaLink: h.ctaLink, plans: h.plans.length }); }
   await send("Page.navigate", { url: B + "/?home" }); await until(() => ev("document.querySelectorAll('#pGrid .plan').length === 8"));
   ok("the home page shows the change at once", /Make magic/.test(await txt("h1")) && /Enterprise/.test(await txt("#pGrid")));
+  { const g = (await ev("document.getElementById('pGrid').textContent")).replace(/\s+/g, " "); ok("admin edits pack price, pack lines, video lengths and button text", /\$5\.99/.test(g) && /Valid for 60 days/.test(g) && /54 videos of 5 seconds/.test(g) && /18 videos of 15 seconds/.test(g) && !/videos of 30 seconds/.test(g) && /Buy Starter/.test(g), g.slice(0, 300)); }
+  ok("admin edits the sign-in page messages", /Hello creators/.test(await (await fetch(B + "/app")).text()));
   await size(390, 844, true); await send("Page.reload"); await until(() => ev("document.querySelectorAll('#fGrid .card').length > 0")); await sleep(800);
   ok("home page on a phone: nothing sticks out sideways", await ev("document.documentElement.scrollWidth <= innerWidth"), await ev("[document.documentElement.scrollWidth, innerWidth]"));
   await shot("home-phone.png"); await size(1440, 900);
