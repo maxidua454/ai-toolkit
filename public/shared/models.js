@@ -126,7 +126,12 @@
 
   // The price of one generation. videoSeconds = length of each uploaded reference video;
   // part seconds count as a whole second. chars = length of the text (voice models are priced per 1,000 characters).
-  function quote({ model, quality, duration = 0, images = 0, videoSeconds = [], chars = 0 }) {
+  // Rounded to 2 decimals: whole-credit prices stay whole, part-credit ones (0.75 a second) stay clean (7.5, not 7.500001).
+  function quote(o) {
+    const r = quoteRaw(o);
+    return { ...r, credits: Math.round(r.credits * 100) / 100 };
+  }
+  function quoteRaw({ model, quality, duration = 0, images = 0, videoSeconds = [], chars = 0 }) {
     const m = MODELS[model], q = m?.qualities.find((x) => x.id === quality);
     if (!q) throw new Error("Unknown model or quality");
     if (q.rate == null) throw new Error("No price set for this model yet");

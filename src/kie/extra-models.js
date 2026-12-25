@@ -950,5 +950,25 @@ module.exports = [
   ],
   "api": "seed-tts-3.0",
   "ratios": []
+ },
+ {
+  "id": "x53",
+  "name": "Video Lite",
+  "about": "720p videos with sound",
+  "score": 6,
+  "api": "muse-video-2",
+  "kind": "video",
+  "unit": "second",
+  "promptMax": 5000,
+  "fractional": true,
+  "q": [ { "id": "720p", "tier": "muse-video-2-720p", "usd": 0.08, "per": 8, "send": { "resolution": "720p", "generate_audio": true } }
+  ],
+  "ratios": [ "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"
+  ],
+  "dur": { "min": 4, "max": 30, "default": 10, "presets": [ 5, 10, 15, 30 ]
+  },
+  "img": { "field": "reference_images", "max": 20, "mention": "keep"
+  },
+  "audio": true
  }
 ];

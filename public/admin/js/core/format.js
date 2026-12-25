@@ -25,7 +25,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const now = () => Date.now();
 const isActive = (v) => ACTIVE.includes(v.status);
-const n0 = (n) => Math.round(n || 0).toLocaleString();
+const n0 = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); // whole numbers as before; part credits (7.5) kept
 const money = (n) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 3 : 2 }).format(n || 0);
 const compact = (n) => Math.abs(n) >= 10000 ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n) : n0(n);
 function fmtDT(ms, withSec = true) {

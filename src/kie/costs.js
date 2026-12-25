@@ -41,5 +41,6 @@ const unitCosts = Object.fromEntries(Object.keys(RATES).map((id) => [id, { ...RA
 // Every model, the extra ones at today's BeatAPI price (for admin → Models).
 const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
 const allUnitCosts = () => ({ ...unitCosts, ...Object.fromEntries(extra.LIST.map((e) => [e.id, extra.unitCosts(e.id)])) });
-const allMinRates = () => ({ ...minRates, ...Object.fromEntries(extra.LIST.map((e) => [e.id, map(extra.unitCosts(e.id), (c) => Math.ceil(c / API_PER_CREDIT))])) });
+// suggested minimum: a whole number, or to the cent (0.01) on a model that allows part credits
+const allMinRates = () => ({ ...minRates, ...Object.fromEntries(extra.LIST.map((e) => [e.id, map(extra.unitCosts(e.id), (c) => e.fractional ? Math.ceil((c / API_PER_CREDIT) * 100 - 1e-9) / 100 : Math.ceil(c / API_PER_CREDIT))])) });
 module.exports = { API_PER_CREDIT, expected, minRates, unitCosts, allUnitCosts, allMinRates };

@@ -15,7 +15,7 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
 (async () => {
   await until(async () => (await fetch(B + "/api/health")).ok);
   const extra = require(D + "src/kie/extra"), M = require(D + "public/shared/models");
-  ok("52 extra models: 17 video, 28 image, 7 audio, none of them Seedance", extra.LIST.length === 52 && extra.LIST.filter((e) => e.kind === "video").length === 17 && extra.LIST.filter((e) => e.kind === "image").length === 28 && extra.LIST.filter((e) => e.kind === "audio").length === 7 && !extra.LIST.some((e) => /seedance/.test(e.api)));
+  ok("53 extra models: 18 video, 28 image, 7 audio, none of them Seedance", extra.LIST.length === 53 && extra.LIST.filter((e) => e.kind === "video").length === 18 && extra.LIST.filter((e) => e.kind === "image").length === 28 && extra.LIST.filter((e) => e.kind === "audio").length === 7 && !extra.LIST.some((e) => /seedance/.test(e.api)));
   ok("ids are fixed and in order (x01…x52)", extra.LIST.every((e, i) => e.id === "x" + String(i + 1).padStart(2, "0")));
   ok("the two real-name-sensitive models get neutral names", extra.LIST.filter((e) => /muse/.test(e.api)).every((e) => !/muse/i.test(e.name + e.about)));
 
@@ -55,7 +55,7 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
   ok("hidden by default: customers get only the 9 site models", m.models.length === 9 && !m.models.some((id) => /^x\d/.test(id)) && (m.extras || []).length === 0, m.models);
   ok("hidden by default: no trace of them in the page or the account data", !/"x\d\d"/.test(html) && !SECRET.test(JSON.stringify(m)) && !/Kling|Veo|Suno|Image Lite/.test(html + JSON.stringify(m)));
   let s = await snap();
-  ok("admin sees all 52 with real name, kind and today's cost", s.extras.length === 52 && s.extraInfo.x02.api === "kling-v4" && s.extraInfo.x02.costs["720p"] === 1.2 / 8 / 0.005 && s.unitCosts.x02 && s.minRates.x02["720p"] === 15 && s.realNames.x45 === "muse-image-2");
+  ok("admin sees all 53 with real name, kind and today's cost", s.extras.length === 53 && s.extraInfo.x02.api === "kling-v4" && s.extraInfo.x02.costs["720p"] === 1.2 / 8 / 0.005 && s.unitCosts.x02 && s.minRates.x02["720p"] === 15 && s.realNames.x45 === "muse-image-2");
   ok("admin: every extra model starts with no price", Object.entries(s.settings.rates).filter(([id]) => /^x/.test(id)).every(([, r]) => Object.values(r).every((x) => x == null)));
 
   let r = await req("a", "PUT", "/api/admin/settings", { extraOn: ["x02"] });
@@ -105,6 +105,22 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
   ok("voice: an old price on screen is refused, not charged", r.s === 400 && /15 credits/.test(r.d.error), r.d);
   r = await gen({ model: "x11", quality: "720p", duration: 5 });
   ok("PixVerse without a reference image: refused with a clear reason", r.s === 400 && /reference image/i.test(r.d.error), r.d);
+  // part credits: only on the model that allows them (Video Lite, 0.75 a second)
+  r = await req("a", "PUT", "/api/admin/settings", { rates: { x02: { "720p": 20.5 } } });
+  ok("part credits refused on a normal model (whole numbers only)", r.s === 400 && /whole number/.test(r.d.error), r.d);
+  r = await req("a", "PUT", "/api/admin/settings", { rates: { x53: { "720p": 0.755 } } });
+  ok("part credits: more than 2 decimals refused", r.s === 400 && /2 decimals/.test(r.d.error), r.d);
+  r = await req("a", "PUT", "/api/admin/settings", { rates: { x53: { "720p": 0.75 } }, extraOn: ["x02", "x01", "x08", "x40", "x46", "x52", "x11", "x53"] });
+  ok("Video Lite priced at 0.75 credits a second and shown", r.s === 200 && r.d.settings.rates.x53["720p"] === 0.75 && r.d.settings.extraOn.includes("x53"), r.d.error);
+  ok("admin: suggested minimum to the cent, cost = BeatAPI's $0.01 a second", r.d.minRates.x53["720p"] === 1 && Math.abs(r.d.unitCosts.x53["720p"] - 2) < 1e-9, [r.d.minRates.x53, r.d.unitCosts.x53]);
+  const usedBefore = (await snap()).users.find((u) => u.id === uid).credits.used;
+  r = await gen({ model: "x53", quality: "720p", duration: 10, credits: 7.5 });
+  ok("Video Lite 10 s = 7.5 credits", r.s === 200 && r.d.credits === 7.5, r.d);
+  r = await gen({ model: "x53", quality: "720p", duration: 15 });
+  ok("Video Lite 15 s = 11.25 credits", r.s === 200 && r.d.credits === 11.25, r.d);
+  const usedAfter = (await snap()).users.find((u) => u.id === uid).credits.used;
+  ok("the balance goes down by exactly 18.75", Math.abs(usedAfter - usedBefore - 18.75) < 1e-9, [usedBefore, usedAfter]);
+  { const mm = JSON.stringify(await me()); ok("the customer data never shows the real model name", !SECRET.test(mm) && !/muse/i.test(mm)); }
   await until(async () => (await req("c", "GET", "/api/videos")).d.videos.find((v) => v.id === song)?.status === "completed");
   const h = (await req("c", "GET", "/api/history")).d;
   ok("credit history lists the song as audio", h.items.find((x) => x.id === song)?.kind === "audio");

@@ -26,6 +26,7 @@ function def(e) {
     types: { image: e.img?.max ? IMAGE : [], video: [], audio: [] },
     perImage: e.perInputImage ? null : 0, hasImagePrice: !!e.perInputImage, billInputVideo: false, canContinue: false,
     needsImage: !!e.img?.need, frames: !!e.img?.frames, sound: !!e.audio,
+    fractional: !!e.fractional, // its price may have decimals (e.g. 0.75 credits a second)
   };
 }
 const DEFS = LIST.map(def);
@@ -64,6 +65,7 @@ const MENTION = {
   spaced: (p) => p.replace(/@(Image)(\d+)/g, "$1 $2"),
   plain: (p) => p.replace(/@Image(\d+)/g, "image $1"),
   kling: (p) => p.replace(/@Image(\d+)/g, "@image_$1"),
+  keep: (p) => p, // the model reads "@Image1" as it is
 };
 function buildTask({ model, quality, prompt, ratio, duration, images = [] }) {
   const e = BY_ID[model], q = e.q.find((x) => x.id === quality) || e.q[0];

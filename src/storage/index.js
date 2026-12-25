@@ -79,7 +79,7 @@ module.exports = {
   async usage(periodIds) {
     const r = await pipe(periodIds.flatMap((id) => [["HVALS", P + "ledger:" + id], ["HVALS", P + "cost:" + id]]));
     const sum = (a) => (a || []).reduce((s, x) => s + (Number(x) || 0), 0);
-    return periodIds.map((_, i) => ({ used: sum(r[i * 2]), cost: Math.round(sum(r[i * 2 + 1]) * 100) / 100 }));
+    return periodIds.map((_, i) => ({ used: Math.round(sum(r[i * 2]) * 100) / 100, cost: Math.round(sum(r[i * 2 + 1]) * 100) / 100 }));
   },
   // Files a customer uploaded (kie.ai deletes them after 24 h)
   async saveUpload(url, info) { return cmd("SET", P + "upload:" + crypto.createHash("sha256").update(url).digest("hex"), JSON.stringify(info), "EX", 86400); },

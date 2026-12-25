@@ -43,7 +43,7 @@ function fmtBytes(b) {
   while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
   return `${b.toFixed(b < 10 && i ? 1 : 0)} ${u[i]}`;
 }
-const fmtN = (n) => Number(n || 0).toLocaleString();
+const fmtN = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); // part credits show as 7.5
 const fmtCredits = (n) => `${fmtN(n)} credit${n === 1 ? "" : "s"}`;
 const modelOf = (v) => MODELS[v.model] || MODELS.studio;
 const qualityOf = (v) => { const id = v.quality || "720p"; return modelOf(v).qualities.find((q) => q.id === id)?.label || id; }; // the owner's label

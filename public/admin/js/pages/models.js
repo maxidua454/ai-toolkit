@@ -34,7 +34,7 @@ function ratesTable(m, c, extra) {
     ${Object.entries(rates).map(([k, r]) => { const ref = k === "image"; return `<tr><td class="mono">${ref ? "Reference image" : esc(k)}</td>
       <td>${ref ? `<span class="dim">added per upload</span>` : `<input class="field" data-label="${esc(k)}" maxlength="2000" placeholder="${esc(k)}" value="${esc(c.labels?.[k] || k)}" aria-label="Label for ${esc(k)}">`}</td>
       ${extra ? `<td class="num dim" title="Lowest whole price that covers BeatAPI's cost at 1 credit = $0.01">${mins[k] ?? "—"}</td>` : ""}
-      <td class="num"><input class="field" type="number" step="1" min="0" max="1000000" data-rate="${m.id}|${esc(k)}" value="${r ?? ""}" ${extra ? `placeholder="not set"` : ""} aria-label="Price for ${esc(k)}"></td>
+      <td class="num"><input class="field" type="number" step="${m.fractional ? "0.01" : "1"}" min="0" max="1000000" data-rate="${m.id}|${esc(k)}" value="${r ?? ""}" ${extra ? `placeholder="not set"` : ""} aria-label="Price for ${esc(k)}"></td>
       ${marginCells(m.id, k, r)}<td>${ref || m.qualities.length < 2 ? "" : toggle(`data-quality-on="${esc(k)}"`, !c.off?.includes(k), k)}</td></tr>`; }).join("")}
   </tbody></table></div>`;
 }

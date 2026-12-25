@@ -19,8 +19,10 @@ router.put("/settings", wrap(async (req, res) => {
   for (const m of Object.keys(was)) for (const k of Object.keys(was[m])) {
     const x = b.rates?.[m]?.[k]; if (x == null) continue;
     if (x === "" && extra.isExtra(m)) { rates[m][k] = null; continue; } // an extra model's price can be cleared again
-    if (!Number.isInteger(Number(x)) || Number(x) < 0 || Number(x) > 1000000) throw httpErr(400, `${MODELS[m].name} ${k === "image" ? "uploaded image" : k}: enter a whole number, 0 or more`);
-    rates[m][k] = Number(x);
+    // whole numbers, except on a model that allows part credits (up to 2 decimals, e.g. 0.75)
+    const n = Number(x), part = !!MODELS[m].fractional, okNum = part ? Number.isFinite(n) && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 : Number.isInteger(n);
+    if (!okNum || n < 0 || n > 1000000) throw httpErr(400, `${MODELS[m].name} ${k === "image" ? "uploaded image" : k}: ${part ? "enter a number with up to 2 decimals (e.g. 0.75), 0 or more" : "enter a whole number, 0 or more"}`);
+    rates[m][k] = part ? Math.round(n * 100) / 100 : n;
   }
   const next = {
     rates,
