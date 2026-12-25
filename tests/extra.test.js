@@ -91,6 +91,14 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
   ok("admin prices six more and shows them", r.s === 200 && r.d.settings.extraOn.length === 7, r.d.error);
   m = await me();
   ok("customers see 16 models now, with music and voice", m.models.length === 16 && m.extras.some((d) => d.kind === "audio" && d.unit === "song") && m.extras.some((d) => d.unit === "1k"), m.models);
+  // the order of the customer's model list (admin → Models → Order)
+  r = await req("a", "PUT", "/api/admin/settings", { modelOrder: ["x46", "x02", "nope", "x46", "studio", "pro"] });
+  ok("admin saves the list order (unknown ids and repeats dropped)", r.s === 200 && JSON.stringify(r.d.settings.modelOrder) === JSON.stringify(["x46", "x02", "studio", "pro"]), r.d.settings?.modelOrder);
+  m = await me();
+  ok("customers get the models in that order, Seedance 2.5 always first, the rest after", m.models[0] === "studio" && m.models[1] === "x46" && m.models[2] === "x02" && m.models[3] === "pro" && m.models.length === 16, m.models);
+  ok("the activity log notes the new order", (await snap()).audit.some((x) => /model list changed/.test(x.detail || "")));
+  r = await req("a", "PUT", "/api/admin/settings", { modelOrder: [] });
+  ok("clearing the order: the usual order again", r.s === 200 && (await me()).models[1] === "pro");
   r = await gen({ model: "x01", quality: "Fast 1080p", duration: 15 });
   ok("Veo: always 8 s, one price per video (80)", r.s === 200 && r.d.duration === 8 && r.d.credits === 80, r.d);
   r = await gen({ model: "x08", quality: "720p", duration: 30 });

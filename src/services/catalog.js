@@ -87,8 +87,14 @@ const fullCatalog = (c) => Object.fromEntries(Object.entries(DEFAULT_CATALOG).ma
 
 // What a customer page may know: only the models they can use right now, with their names and prices.
 // Hidden extra models are left out entirely (not even their ids), so nothing about them shows in the page.
+// The models in the order the owner set (admin → Models → Order); any not placed yet keep their usual place after those.
+// Seedance 2.5 (studio) is always first.
+function ordered(s, ids) {
+  const pos = new Map((s.modelOrder || []).map((id, i) => [id, i])), at = (id) => (id === "studio" ? -1 : pos.has(id) ? pos.get(id) : 1e6);
+  return ids.map((id, i) => [id, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([id]) => id);
+}
 function forPage(s, rates) {
-  const ids = extra.visibleIds(s), keep = (o) => Object.fromEntries(ids.filter((id) => o?.[id]).map((id) => [id, o[id]]));
+  const ids = ordered(s, extra.visibleIds(s)), keep = (o) => Object.fromEntries(ids.filter((id) => o?.[id]).map((id) => [id, o[id]]));
   return { models: ids, extras: extra.visibleDefs(s), rates: keep(rates), catalog: keep(s.catalog), defaultModel: ids.includes(s.defaultModel) ? s.defaultModel : ids[0] || "studio" };
 }
 module.exports = { forPage, DEFAULT_SITE, DEFAULT_CATALOG, REAL_NAMES, cleanSite, cleanCatalog, fullSite, fullCatalog };

@@ -37,6 +37,8 @@ router.put("/settings", wrap(async (req, res) => {
     modelsOff: Array.isArray(b.modelsOff) ? Object.keys(MODELS).filter((m) => b.modelsOff.includes(m)) : cur.modelsOff,
     // extra models the owner has switched on for customers (each needs its prices first, checked below)
     extraOn: Array.isArray(b.extraOn) ? extra.LIST.map((e) => e.id).filter((id) => b.extraOn.includes(id)) : (cur.extraOn || []),
+    // the order of the customer's model list: known ids, each once
+    modelOrder: Array.isArray(b.modelOrder) ? [...new Set(b.modelOrder.map(String))].filter((id) => Object.hasOwn(MODELS, id)) : (cur.modelOrder || []),
     paused: !!(b.paused ?? cur.paused),
     lowBalanceAlert: Math.max(0, parseInt(b.lowBalanceAlert ?? cur.lowBalanceAlert, 10) || 0),
     leadDays: Math.min(30, Math.max(0, parseInt(b.leadDays ?? cur.leadDays, 10) || 0)),
@@ -50,7 +52,7 @@ router.put("/settings", wrap(async (req, res) => {
     if (!m.qualities.some((q) => !off.includes(q.id))) throw httpErr(400, `${next.catalog[id].name}: switch on at least one quality first`);
     if (missing.length) throw httpErr(400, `${next.catalog[id].name}: set a price for ${missing.join(", ")} first (or switch that quality off), then show it to customers`);
   }
-  const changes = Object.keys(next).filter((k) => !["rates", "site", "catalog", "home", "extraOn"].includes(k) && String(cur[k]) !== String(next[k])).map((k) => `${k}: ${cur[k]} → ${next[k]}`);
+  const changes = Object.keys(next).filter((k) => !["rates", "site", "catalog", "home", "extraOn", "modelOrder"].includes(k) && String(cur[k]) !== String(next[k])).map((k) => `${k}: ${cur[k]} → ${next[k]}`);
   const p = (x) => (x == null ? "not set" : x);
   for (const m of Object.keys(was)) for (const k of Object.keys(was[m])) if (was[m][k] !== rates[m][k]) changes.push(`${MODELS[m].name} ${k === "image" ? "uploaded image" : k} price: ${p(was[m][k])} → ${p(rates[m][k])}`);
   const name = (id) => next.catalog[id]?.name || id, wasOn = cur.extraOn || [];
@@ -60,6 +62,7 @@ router.put("/settings", wrap(async (req, res) => {
   for (const k of Object.keys(next.site)) if (String(cur.site[k]) !== String(next.site[k])) changes.push(k === "ideas" ? "Example ideas changed" : `Website ${k}: ${show(cur.site[k])} → ${show(next.site[k])}`);
   for (const m of Object.keys(next.catalog)) for (const k of Object.keys(next.catalog[m])) if (show(cur.catalog[m][k]) !== show(next.catalog[m][k])) changes.push(`${cur.catalog[m].name} ${k === "off" ? "qualities off" : k}: ${show(cur.catalog[m][k])} → ${show(next.catalog[m][k])}`);
   if (JSON.stringify(cur.home) !== JSON.stringify(next.home)) changes.push("Home page changed");
+  if (JSON.stringify(cur.modelOrder || []) !== JSON.stringify(next.modelOrder)) changes.push("Order of the customer's model list changed");
   await saveSettings(next);
   if (changes.length) await audit("settings", "Settings changed", "Settings", changes.join(" · "));
   res.json(await snapshot());

@@ -90,6 +90,42 @@ function extraCard(m, catalog) {
   </details>`;
 }
 
+// ── Order of the customer's model list: the models customers can see, by type (the picker shows them by type too)
+const ORDER_ICON = { video: "▶", image: "▣", audio: "♪" };
+function orderedVisible() {
+  const st = state.data.settings, off = st.modelsOff || [], on = st.extraOn || [];
+  const ids = Object.values(MODELS).filter((m) => !off.includes(m.id) && (!m.extra || on.includes(m.id))).map((m) => m.id);
+  const pos = new Map((st.modelOrder || []).map((id, i) => [id, i])), at = (id) => (id === "studio" ? -1 : pos.has(id) ? pos.get(id) : 1e6);
+  return ids.map((id, i) => [id, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([id]) => id);
+}
+function orderPanel(catalog) {
+  const ids = orderedVisible();
+  const row = (id, n) => id === "studio"
+    ? `<li class="ord-row pinned" data-order-id="studio"><span class="ord-n">${n}</span><span class="ord-name">${esc(catalog[id]?.name || id)}</span><span class="ord-lock">always first</span></li>`
+    : `<li class="ord-row" data-order-id="${id}"><span class="ord-n">${n}</span><span class="ord-name">${esc(catalog[id]?.name || id)}</span><span class="ord-btns">
+        <button type="button" data-move="top" title="Move to the top" aria-label="Move ${esc(catalog[id]?.name || id)} to the top">⤒</button><button type="button" data-move="up" title="Move up" aria-label="Move up">▲</button><button type="button" data-move="down" title="Move down" aria-label="Move down">▼</button><button type="button" data-move="bottom" title="Move to the bottom" aria-label="Move to the bottom">⤓</button></span></li>`;
+  const cols = ["video", "image", "audio"].map((k) => [k, ids.filter((id) => (MODELS[id]?.kind || "video") === k)]).filter(([, l]) => l.length);
+  return `<section class="panel" id="orderPanel"><div class="panel-head"><div><h3>Order in the customer's model list</h3>
+      <p>Move models up or down: customers see them in this order (under "Recommended" in the model picker). Only models customers can see are listed; one you switch on joins the end after you save. Press "Save changes" to apply.</p></div></div>
+    <div class="ord-cols">${cols.map(([k, list]) => `<div class="ord-col"><h4><span>${ORDER_ICON[k]}</span>${KIND[k]} <small>${list.length}</small></h4><ol data-order-list="${k}">${list.map((id, i) => row(id, i + 1)).join("")}</ol></div>`).join("")}</div>
+  </section>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-move]"); if (!b) return;
+  const li = b.closest("li"), ol = li.parentElement, pinned = ol.querySelector(".pinned");
+  const first = pinned ? pinned.nextElementSibling : ol.firstElementChild;
+  const mv = b.dataset.move;
+  if (mv === "up" && li.previousElementSibling && !li.previousElementSibling.classList.contains("pinned")) ol.insertBefore(li, li.previousElementSibling);
+  else if (mv === "down" && li.nextElementSibling) ol.insertBefore(li.nextElementSibling, li);
+  else if (mv === "top" && li !== first) ol.insertBefore(li, first);
+  else if (mv === "bottom") ol.appendChild(li);
+  else return;
+  [...ol.children].forEach((x, i) => { x.querySelector(".ord-n").textContent = i + 1; });
+  li.classList.remove("moved"); void li.offsetWidth; li.classList.add("moved");
+  b.focus();
+  $(".save-bar")?.classList.add("is-dirty");
+});
+
 function modelsForm(catalog) {
   const st = state.data.settings, pc = perCredit(), all = Object.values(MODELS);
   const own = all.filter((m) => !m.extra), extras = all.filter((m) => m.extra);
@@ -98,6 +134,7 @@ function modelsForm(catalog) {
   const visible = all.filter((m) => !m.extra || ((st.extraOn || []).includes(m.id)));
   return `<section class="panel"><div class="panel-head"><div><h3>How costs and margins are worked out</h3><p>Cost = what BeatAPI charges you, read live from BeatAPI. Revenue = credits × ${pc.toFixed(4)}, what one credit earns at your cheapest pack (admin → Home page), so every margin shown is the lowest you can make. Rule: 1 credit covers at most $0.01 of BeatAPI cost.</p></div>
       <div class="xprices"><span>BeatAPI prices checked ${state.data.pricesAt ? ago(state.data.pricesAt) : "not yet"}</span><button class="btn sm" id="refreshPrices" type="button">Refresh prices</button></div></div></section>
+    ${orderPanel(catalog)}
     <div class="xhead"><h2>Your models</h2><p>Live on the site now.</p></div>
     ${own.map((m) => ownCard(m, catalog)).join("")}
     <div class="xhead"><h2>More models from BeatAPI <span class="tag">${extras.length}</span></h2>
@@ -163,6 +200,8 @@ function readModels() {
     modelsOff: $$("[data-model-on]").filter((x) => !x.checked).map((x) => x.dataset.modelOn),
     extraOn: $$("[data-extra-on]").filter((x) => x.checked).map((x) => x.dataset.extraOn),
     defaultModel: $("#setDefaultModel").value,
+    // the list order as arranged, then any model not in the list keeps its old place after those
+    modelOrder: (() => { const now = $$("[data-order-id]").map((x) => x.dataset.orderId); return [...now, ...(state.data.settings.modelOrder || []).filter((id) => !now.includes(id))]; })(),
   };
 }
 
