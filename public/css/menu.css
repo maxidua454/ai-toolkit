@@ -84,3 +84,7 @@ html[data-auth="out"] .menu-btn { display: none; }
 .model-opt.many .model-q { width: 100%; padding-left: 42px; flex-wrap: wrap; }
 .model-opt.many .model-q button { flex: 1 1 112px; }
 .model-opt.many .model-q button span { max-width: none; }
+
+/* menus above the composer are fully solid: nothing behind shows through */
+.popover { background: #18181d; isolation: isolate; }
+.model-sec { background: #18181d; }
