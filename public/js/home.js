@@ -106,6 +106,30 @@
       <a class="btn ${i === hot ? "dark" : "light"}" href="${esc(H.ctaLink ? link : `/app?signup=1&pack=${encodeURIComponent(p.name)}`)}"${target}>${esc(button(p))}</a></article>`).join("");
   $("#pricing").hidden = !plans.length;
 
+  // ── the models on offer: the top 5 by name, the rest behind "See all models" (names only)
+  const MODELS = window.HOME_START.models || [], TOP = 5;
+  const KINDS = [["video", "Video"], ["image", "Image"], ["audio", "Music & voice"]];
+  const KICON = {
+    video: '<path d="M7 5v14l11-7z" fill="currentColor"/>',
+    image: '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="9.5" r="1.8" fill="currentColor"/><path d="m20 15-4.5-4.5L6 20" fill="none" stroke="currentColor" stroke-width="2"/>',
+    audio: '<path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="18" r="2.5" fill="currentColor"/><circle cx="17" cy="16" r="2.5" fill="currentColor"/>',
+  };
+  const chip = (m) => `<li class="mchip mk-${esc(m.kind)}"><span class="mi" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12">${KICON[m.kind] || KICON.video}</svg></span>${esc(m.name)}</li>`;
+  if (MODELS.length) {
+    $("#mTop").innerHTML = MODELS.slice(0, TOP).map(chip).join("");
+    $("#mAll").innerHTML = KINDS.map(([k, label]) => { const list = MODELS.filter((m) => m.kind === k); return list.length ? `<div class="mgroup"><h4>${label} <span>${list.length}</span></h4><ul>${list.map(chip).join("")}</ul></div>` : ""; }).join("");
+    const more = $("#mMore"), all = $("#mAll"), top = $("#mTop");
+    const label = (open) => { more.innerHTML = open ? 'Show less<svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : `See all ${MODELS.length} models<svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+    label(false);
+    more.hidden = MODELS.length <= TOP;
+    more.addEventListener("click", () => {
+      const open = all.hidden;
+      all.hidden = !open; top.hidden = open; more.setAttribute("aria-expanded", String(open)); label(open);
+      if (!open) $("#mBox").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    });
+    $("#mBox").hidden = $("#pricing").hidden;
+  }
+
   // ── faq (one open at a time)
   put("#qTitle", H.faqTitle);
   const faq = (H.faq || []).filter((x) => x.q);

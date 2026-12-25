@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path");
 const { PUBLIC } = require("../config");
 const { settings } = require("./settings");
 const { DEFAULT_SITE, DEFAULT_CATALOG, forPage } = require("./catalog");
-const { getRates } = require("../../public/shared/models");
+const { getRates, MODELS } = require("../../public/shared/models");
 const { fullHome } = require("../../public/shared/home");
 
 const html = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8");
@@ -33,10 +33,19 @@ async function homePage(signedIn = false) {
     .replace('<script src="js/config.js">', () => `<script>window.STUDIO_START = ${data};</script>\n<script src="js/config.js">`);
 }
 
-// The home page gets only its own texts: no model names, prices per model, costs or provider names.
+// The models customers can use right now, for the list under the packs: display name and type only.
+// Seedance 2.5 always first, then the best rated. No prices, costs or provider names.
+function modelNames(s) {
+  const m = forPage(s, {}), score = (id) => Number(m.catalog[id]?.score) || 0;
+  return m.models.filter((id) => m.catalog[id]?.name)
+    .sort((a, b) => (b === "studio") - (a === "studio") || score(b) - score(a))
+    .map((id) => ({ name: m.catalog[id].name, kind: MODELS[id]?.kind || "video" }));
+}
+// The home page gets its own texts and the names of the models on offer: no prices per model, costs or provider names.
 async function landingPage() {
   const s = await settings().catch(() => ({ site: DEFAULT_SITE })), { site } = s, home = fullHome(s.home);
-  const data = JSON.stringify({ site: { name: site.name, notice: site.notice, contact: site.contact }, home }).replace(/</g, "\\u003c");
+  let models = []; try { if (s.catalog) models = modelNames(s); } catch { /* the list is only a bonus */ }
+  const data = JSON.stringify({ site: { name: site.name, notice: site.notice, contact: site.contact }, home, models }).replace(/</g, "\\u003c");
   const title = [site.name, site.tagline].filter(Boolean).join(" · "), desc = home.subtitle || site.intro || "";
   const seo = [
     `<link rel="canonical" href="${SITE_URL}/">`,
