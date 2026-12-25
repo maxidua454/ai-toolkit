@@ -11,7 +11,12 @@ function refs(body, { images = [], videos = [], audios = [] }) {
   return images.length + videos.length + audios.length;
 }
 
-function buildTask({ model = "studio", quality, prompt, ratio, duration, images = [], videos = [], audios = [], previousVideo = null, background = null }) {
+function buildTask(job) {
+  const extra = require("./extra"); // loaded here: extra.js needs the shared models first
+  if (extra.isExtra(job.model)) return extra.buildTask(job);
+  return buildOwn(job);
+}
+function buildOwn({ model = "studio", quality, prompt, ratio, duration, images = [], videos = [], audios = [], previousVideo = null, background = null }) {
   if (model === "pro") { // HappyWan
     const body = { model: "happywan", prompt: spaced(prompt), resolution: quality, duration, generate_audio: true };
     // "adaptive" follows a reference video and only works with one

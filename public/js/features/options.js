@@ -1,23 +1,55 @@
 // Model, shape, length and 'continue this video'.
-import { MODELS, $, esc, toast, ratioBox } from "../core/format.js";
+import { MODELS, quote, unitOf, $, esc, toast, ratioBox } from "../core/format.js";
 import { M, state, els, pickModel } from "../core/state.js";
 import { site } from "../core/site.js";
 import { updateEstimate, updateHint } from "./generate.js";
 
 // ═════════ Composer: ratio & duration ═════════
-const unit = (m) => (m.kind === "image" ? "image" : "sec");
-// The menu: search, All / Video / Image, and a list that scrolls inside the screen.
+// The menu: search, All / Video / Image / Audio, sorting, and a list that scrolls inside the screen.
 const ICO = {
+  audio: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   video: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></svg>',
   image: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>',
 };
-const pick = { q: "", kind: "all" };
+const pick = { q: "", kind: "all", sort: "default" };
+try { pick.sort = localStorage.getItem("studio-model-sort") || "default"; } catch {}
+const KIND_NAME = { video: "Video", image: "Image", audio: "Audio" };
+const SORTS = [["default", "Recommended"], ["cheap", "Lowest cost"], ["value", "Best value"], ["quality", "Best quality"]];
+// A model's everyday price, to compare models of one kind: its cheapest quality, for a 10-second video,
+// one image, one song or 1,000 characters.
+function typical(m) {
+  const on = m.qualities.filter((q) => !q.off && q.rate != null);
+  if (!on.length) return Infinity;
+  const dur = m.duration ? Math.min(m.duration.max, Math.max(m.duration.min, 10)) : 0;
+  return Math.min(...on.map((q) => { try { return quote({ model: m.id, quality: q.id, duration: dur, chars: 1000 }).credits; } catch { return Infinity; } }));
+}
+const scoreOf = (m) => (Number.isFinite(m.score) ? m.score : 5);
+const valueOf = (m) => scoreOf(m) / Math.max(typical(m), 0.5);
+const SORT_FN = {
+  cheap: (a, b) => typical(a) - typical(b) || scoreOf(b) - scoreOf(a),
+  value: (a, b) => valueOf(b) - valueOf(a) || typical(a) - typical(b),
+  quality: (a, b) => scoreOf(b) - scoreOf(a) || typical(a) - typical(b),
+};
+// The best of each kind, for the small labels on the rows
+function leaders(list) {
+  const out = {};
+  for (const k of ["video", "image", "audio"]) {
+    const of = list.filter((m) => m.kind === k); if (of.length < 2) continue;
+    const top = (fn) => [...of].sort(fn)[0].id;
+    out[top(SORT_FN.cheap)] = [...(out[top(SORT_FN.cheap)] || []), "Lowest cost"];
+    out[top(SORT_FN.value)] = [...(out[top(SORT_FN.value)] || []), "Best value"];
+    out[top(SORT_FN.quality)] = [...(out[top(SORT_FN.quality)] || []), "Top quality"];
+  }
+  return out;
+}
+let badges = {};
 function modelShell() {
   if (els.modelPop.querySelector(".model-list")) return;
   els.modelPop.innerHTML = `<div class="model-head">
       <label class="model-search"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="modelSearch" type="search" placeholder="Search models" autocomplete="off" spellcheck="false" aria-label="Search models"></label>
       <div class="model-tabs" role="tablist"></div>
+      <div class="model-sort" role="group" aria-label="Sort models">${SORTS.map(([k, l]) => `<button type="button" data-sort="${k}">${l}</button>`).join("")}</div>
     </div>
     <div class="model-list" role="listbox"></div>
     <div class="model-note"></div>`;
@@ -28,28 +60,40 @@ function modelShell() {
     if (e.key === "Enter") { e.preventDefault(); const first = els.modelPop.querySelector(".model-list [data-pick]"); if (first) pickFrom(first); }
   });
   els.modelPop.querySelector(".model-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b) { pick.kind = b.dataset.kind; renderModels(); } });
+  els.modelPop.querySelector(".model-sort").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sort]"); if (!b) return;
+    pick.sort = b.dataset.sort; try { localStorage.setItem("studio-model-sort", pick.sort); } catch {}
+    renderModels(); els.modelPop.querySelector(".model-list").scrollTop = 0;
+  });
 }
-const row = (m) => `<div class="model-opt ${m === M ? "is-on" : ""}" data-pick="${m.id}" role="option" tabindex="0" aria-selected="${m === M}">
-      <span class="model-ico">${ICO[m.kind]}</span>
-      <div class="model-text"><b>${esc(m.name)}</b>${m.about ? `<small>${esc(m.about)}</small>` : ""}</div>
-      <div class="model-q">${m.qualities.filter((q) => !q.off).map((q) => `<button type="button" data-model="${m.id}" data-q="${q.id}" class="${m === M && q.id === state.quality ? "is-on" : ""}" aria-pressed="${m === M && q.id === state.quality}"><span>${esc(q.label)}</span><small>${q.rate} / ${unit(m)}</small></button>`).join("")}</div>
+const meter = (m) => Number.isFinite(m.score) ? `<span class="model-score" title="Quality ${m.score} out of 10"><i style="width:${Math.max(0, Math.min(10, m.score)) * 10}%"></i></span>` : "";
+const row = (m) => `<div class="model-opt ${m === M ? "is-on" : ""} ${m.qualities.filter((q) => !q.off).length > 3 ? "many" : ""}" data-pick="${m.id}" role="option" tabindex="0" aria-selected="${m === M}">
+      <span class="model-ico">${ICO[m.kind] || ICO.video}</span>
+      <div class="model-text"><b>${esc(m.name)}${(badges[m.id] || []).map((t) => `<em class="model-badge b-${t.split(" ")[0].toLowerCase()}">${t}</em>`).join("")}</b>${m.about ? `<small>${esc(m.about)}</small>` : ""}${meter(m)}</div>
+      <div class="model-q">${m.qualities.filter((q) => !q.off).map((q) => `<button type="button" data-model="${m.id}" data-q="${q.id}" class="${m === M && q.id === state.quality ? "is-on" : ""}" aria-pressed="${m === M && q.id === state.quality}"><span>${esc(q.label)}</span><small>${q.rate} / ${unitOf(m)}</small></button>`).join("")}</div>
     </div>`;
 function renderModels() {
   modelShell();
   els.modelLabel.textContent = `${M.name} · ${M.qualities.find((q) => q.id === state.quality).label}`;
   const all = (state.me?.models || ["studio"]).map((id) => MODELS[id]).filter(Boolean);
-  const n = { video: all.filter((m) => m.kind === "video").length, image: all.filter((m) => m.kind === "image").length };
+  const kinds = ["video", "image", "audio"].filter((k) => all.some((m) => m.kind === k));
+  const n = Object.fromEntries(kinds.map((k) => [k, all.filter((m) => m.kind === k).length]));
   if (!n[pick.kind]) pick.kind = "all";
   const tabs = els.modelPop.querySelector(".model-tabs");
-  tabs.hidden = !n.video || !n.image; // only one kind: nothing to choose between
-  tabs.innerHTML = [["all", "All", all.length], ["video", "Video", n.video], ["image", "Image", n.image]]
+  tabs.hidden = kinds.length < 2; // only one kind: nothing to choose between
+  tabs.innerHTML = [["all", "All", all.length], ...kinds.map((k) => [k, KIND_NAME[k], n[k]])]
     .map(([k, l, c]) => `<button type="button" role="tab" data-kind="${k}" class="${pick.kind === k ? "is-on" : ""}" aria-selected="${pick.kind === k}">${l}<span>${c}</span></button>`).join("");
+  const sorter = els.modelPop.querySelector(".model-sort");
+  sorter.hidden = all.length < 3;
+  sorter.querySelectorAll("[data-sort]").forEach((b) => { b.classList.toggle("is-on", b.dataset.sort === pick.sort); b.setAttribute("aria-pressed", String(b.dataset.sort === pick.sort)); });
+  badges = leaders(all);
   const q = pick.q.trim().toLowerCase();
-  const shown = all.filter((m) => (pick.kind === "all" || m.kind === pick.kind) && (!q || `${m.name} ${m.about}`.toLowerCase().includes(q)));
+  let shown = all.filter((m) => (pick.kind === "all" || m.kind === pick.kind) && (!q || `${m.name} ${m.about}`.toLowerCase().includes(q)));
+  if (SORT_FN[pick.sort]) shown = [...shown].sort(SORT_FN[pick.sort]);
   const list = els.modelPop.querySelector(".model-list");
   list.innerHTML = !shown.length ? `<div class="model-empty">No model matches “${esc(pick.q.trim())}”</div>`
-    : pick.kind === "all" && !q && n.video && n.image
-      ? ["video", "image"].map((k) => `<div class="model-sec">${k === "video" ? "Video" : "Image"}</div>` + shown.filter((m) => m.kind === k).map(row).join("")).join("")
+    : pick.kind === "all" && !q && kinds.length > 1
+      ? kinds.map((k) => `<div class="model-sec">${KIND_NAME[k]}</div>` + shown.filter((m) => m.kind === k).map(row).join("")).join("")
       : shown.map(row).join("");
   const note = els.modelPop.querySelector(".model-note");
   note.textContent = site.modelsNote || ""; note.hidden = !site.modelsNote;
@@ -67,11 +111,15 @@ function setModel(id, quality) {
   state.quality = M.qualities.some((q) => q.id === quality && !q.off) ? quality : M.defaultQuality;
   if (state.continueFrom && !M.canContinue) clearContinue();
   const video = M.kind === "video";
-  $("#durGroup").hidden = !video; $("#soundBadge").hidden = !video || !site.soundLabel;
+  $("#durGroup").hidden = !video; $("#soundBadge").hidden = !video || !site.soundLabel || M.sound === false;
+  // music and voice have no shape; some models take their shape from the first frame
+  els.ratioBtn.closest(".ctrl-group").hidden = M.kind === "audio" || (M.ratios.length === 1 && M.ratios[0].value === "auto");
+  // the + button only on models that take references
+  $(".add-ref").hidden = !(M.limits.images || M.limits.videos || M.limits.audios);
   els.bgBtn.hidden = !M.transparent; setTransparent(state.transparent);
   if (video) {
     const D = M.duration;
-    els.durRange.min = D.min; els.durRange.max = D.max;
+    els.durRange.min = D.min; els.durRange.max = D.max; els.durRange.disabled = !!D.fixed; // one length only (e.g. 8 seconds)
     $("#durTicks").innerHTML = [D.min, Math.round((D.min + D.max) / 2), D.max].map((s) => `<span>${s}s</span>`).join("");
   }
   els.prompt.maxLength = M.promptMax;
@@ -89,6 +137,9 @@ els.bgBtn.addEventListener("click", () => { setTransparent(!state.transparent); 
 function setPlaceholder() {
   els.prompt.placeholder = state.continueFrom ? "Describe what happens next in the previous video…"
     : M.kind === "image" ? site.promptImage
+    : M.unit === "1k" ? "Type the text to read aloud…"
+    : M.kind === "audio" ? "Describe your song: style, mood, instruments… add your own lyrics if you like"
+    : M.frames ? site.promptVideo.replace(/Type @ to use a reference/, "Add an image to use as the first frame")
     : site.promptVideo;
 }
 // A quality button picks that exact quality; anywhere else on the row picks the model

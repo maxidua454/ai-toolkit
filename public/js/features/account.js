@@ -1,5 +1,5 @@
 // Sign in, sign out and the credits shown at the top.
-import { C, applyRates, applyCatalog, $, esc, fmtN, fmtCredits } from "../core/format.js";
+import { C, applyRates, applyCatalog, addModels, $, esc, fmtN, fmtCredits } from "../core/format.js";
 import { creditsLeft } from "../core/credits.js";
 import { applySite, site } from "../core/site.js";
 import { sendJSON } from "../core/api.js";
@@ -28,9 +28,9 @@ function applyPlan() {
   const me = state.me;
   els.balance.textContent = fmtCredits(creditsLeft());
   $("#balance").title = `${fmtN(creditsLeft())} credits left`;
-  applyRates(me.rates); applyCatalog(me.catalog); applySite(me.site);
+  addModels(me.extras || []); applyRates(me.rates); applyCatalog(me.catalog); applySite(me.site);
   // Redraw the controls only if the models or prices changed
-  const models = me.models || ["studio"], key = models.join() + JSON.stringify([me.rates, me.catalog, me.site]);
+  const models = me.models || ["studio"], key = models.join() + JSON.stringify([me.rates, me.catalog, me.site, (me.extras || []).map((d) => d.id)]);
   if (key === state.planKey) return;
   state.planKey = key;
   const [id, q] = state.savedModel || [M.id, state.quality]; state.savedModel = null;

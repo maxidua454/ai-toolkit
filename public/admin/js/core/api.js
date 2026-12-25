@@ -42,6 +42,7 @@ const httpApi = {
   endCredits(id) { return this.call("DELETE", `/users/${id}/credits`); },
   recordTopup(t) { return this.call("POST", "/credits/topups", t); },
   saveSettings(s) { return this.call("PUT", "/settings", s); },
+  refreshPrices() { return this.call("POST", "/prices/refresh"); },
   analytics(days, tz) { return getRetry(`/admin/analytics?days=${days}&tz=${tz}`); },
   profile(id) { return getRetry(`/admin/users/${encodeURIComponent(id)}/profile`); },
   refreshBalance() { return this.call("POST", "/credits/refresh"); },

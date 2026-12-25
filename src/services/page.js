@@ -4,7 +4,8 @@
 const fs = require("fs"), path = require("path");
 const { PUBLIC } = require("../config");
 const { settings } = require("./settings");
-const { DEFAULT_SITE, DEFAULT_CATALOG } = require("./catalog");
+const { DEFAULT_SITE, DEFAULT_CATALOG, forPage } = require("./catalog");
+const { getRates } = require("../../public/shared/models");
 const { fullHome } = require("../../public/shared/home");
 
 const html = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8");
@@ -16,12 +17,13 @@ const SITE_URL = (process.env.SITE_URL || "https://graphicoailabs.com").replace(
 // signedIn decides what shows first: the sign-in box or the studio, so neither flashes and a signed-out
 // page never asks for videos it may not see. The server still checks every request on its own.
 async function homePage(signedIn = false) {
-  const s = await settings().catch(() => ({ site: DEFAULT_SITE, catalog: DEFAULT_CATALOG, defaultModel: "studio" })), { site } = s;
+  const s = await settings().catch(() => ({ site: DEFAULT_SITE, catalog: DEFAULT_CATALOG, defaultModel: "studio", modelsOff: [], extraOn: [] })), { site } = s;
   // the packs from the home page, so a pack picked there is still shown at sign-up
   const home = fullHome(s.home);
   const plans = (home.plans || []).filter((x) => x.name).map(({ name, price, credits }) => ({ name, price, credits }));
   const slides = (home.signSlides || []).filter((x) => x.title || x.text); // the sign-in page messages (admin → Home page)
-  const data = JSON.stringify({ site, catalog: s.catalog, defaultModel: s.defaultModel, plans, slides, signedIn }).replace(/</g, "\\u003c");
+  const m = forPage(s, getRates()); // only the models customers can use right now
+  const data = JSON.stringify({ site, catalog: m.catalog, extras: m.extras, defaultModel: m.defaultModel, plans, slides, signedIn }).replace(/</g, "\\u003c");
   const page = signedIn ? html : html.replace('<div class="auth" id="auth" hidden>', '<div class="auth" id="auth">');
   return page
     .replace('<html lang="en">', () => `<html lang="en" data-theme="${esc(site.theme)}" data-auth="${signedIn ? "in" : "out"}">`)

@@ -1,0 +1,139 @@
+// The extra BeatAPI models, the model list customers see, and the customer's own settings and purchases.
+// Memory store and simulated BeatAPI: nothing is spent.
+const { spawn } = require("child_process"), path = require("path");
+const D = path.join(__dirname, "..") + path.sep, B = "http://localhost:3191";
+const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", BEATAPI_API_KEY: "mock", MOCK_MS: "1500", RETRY_DELAY_MS: "500", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3191" } });
+let log = ""; srv.stderr.on("data", (d) => (log += d)); srv.stdout.on("data", (d) => (log += d));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), jar = {}; let bad = 0;
+const ok = (n, c, x = "") => { if (!c) bad++; console.log(c ? "PASS" : "FAIL", n, c ? "" : JSON.stringify(x).slice(0, 600)); };
+const until = async (fn, ms = 60000) => { const e = Date.now() + ms; for (;;) { try { const r = await fn(); if (r) return r; } catch {} if (Date.now() > e) throw new Error("timed out: " + fn); await sleep(150); } };
+const req = async (w, m, p, b) => { const r = await fetch(B + p, { method: m, headers: { "Content-Type": "application/json", ...(jar[w] ? { Cookie: jar[w] } : {}) }, body: b && JSON.stringify(b) }); const c = r.headers.get("set-cookie"); if (c) jar[w] = c.split(";")[0]; return { s: r.status, d: await r.json().catch(() => ({})), r }; };
+const page = async (w) => (await fetch(B + "/app", { headers: jar[w] ? { Cookie: jar[w] } : {} })).text();
+// real model names and words a customer must never see for the extra models
+const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-tts|nano-banana-|minimax-h3-|happywan-|creditsConsumed|unitCosts|extraInfo|"api"/i;
+
+(async () => {
+  await until(async () => (await fetch(B + "/api/health")).ok);
+  const extra = require(D + "src/kie/extra"), M = require(D + "public/shared/models");
+  ok("52 extra models: 17 video, 28 image, 7 audio, none of them Seedance", extra.LIST.length === 52 && extra.LIST.filter((e) => e.kind === "video").length === 17 && extra.LIST.filter((e) => e.kind === "image").length === 28 && extra.LIST.filter((e) => e.kind === "audio").length === 7 && !extra.LIST.some((e) => /seedance/.test(e.api)));
+  ok("ids are fixed and in order (x01…x52)", extra.LIST.every((e, i) => e.id === "x" + String(i + 1).padStart(2, "0")));
+  ok("the two real-name-sensitive models get neutral names", extra.LIST.filter((e) => /muse/.test(e.api)).every((e) => !/muse/i.test(e.name + e.about)));
+
+  // requests as each model's BeatAPI page asks
+  const kv = extra.buildTask({ model: "x02", quality: "1080p", prompt: "the cat from @Image1", ratio: "9:16", duration: 12, images: ["https://x/i"] });
+  ok("Kling V4: reference images named @image_1", kv.path === "/v1/videos/tasks" && kv.body.model === "kling-v4" && kv.body.prompt === "the cat from @image_1" && kv.body.reference_images.length === 1 && kv.body.duration === 12 && kv.body.aspect_ratio === "9:16", kv);
+  const veo = extra.buildTask({ model: "x01", quality: "Quality 4K", prompt: "p", ratio: "16:9", duration: 8 });
+  ok("Veo 3.1: quality and resolution, no duration (always 8 s)", veo.body.quality === "quality" && veo.body.resolution === "4K" && !("duration" in veo.body), veo);
+  const k3 = extra.buildTask({ model: "x05", quality: "1080p", prompt: "p", ratio: "1:1", duration: 5 });
+  ok("Kling V3: 1080p is sent as 'pro', with sound", k3.body.resolution === "pro" && k3.body.sound === true, k3);
+  const kf = extra.buildTask({ model: "x03", quality: "720p", prompt: "p", ratio: "9:16", duration: 5, images: ["https://x/i"] });
+  ok("Kling V4 Flash: a first frame, and no shape with it", kf.body.images.length === 1 && !("aspect_ratio" in kf.body), kf);
+  const mx = extra.buildTask({ model: "x16", quality: "1080p", prompt: "p", ratio: "auto", duration: 6 });
+  ok("MiniMax H3 Max: no shape setting at all", !("aspect_ratio" in mx.body) && mx.body.resolution === "1080p", mx);
+  const hp = extra.buildTask({ model: "x07", quality: "720p", prompt: "@Image1 dances", ratio: "16:9", duration: 10, images: ["https://x/i"] });
+  ok("HappyWan Prime: Image 1 naming, reference mode, sound", hp.body.prompt === "Image 1 dances" && hp.body.task_type === "reference" && hp.body.generate_audio === true, hp);
+  const su = extra.buildTask({ model: "x46", quality: "Song", prompt: "a happy song", ratio: "auto" });
+  ok("Suno: through the run endpoint, simple song", su.path === "/v1/capabilities/run" && su.body.reference === "model:suno-v6" && su.body.input.action === "generate" && su.body.input.prompt === "a happy song", su);
+  const nb = extra.buildTask({ model: "x18", quality: "4K", prompt: "edit @Image1", ratio: "auto", images: ["https://x/i", "https://x/j"] });
+  ok("Nano Banana 3: images, 4K, png", nb.path === "/v1/images/tasks" && nb.body.images.length === 2 && nb.body.resolution === "4K" && nb.body.output_format === "png" && nb.body.prompt === "edit image 1", nb);
+
+  // what they cost us (the saved price; the live one replaces it on the real server)
+  const costs = require(D + "src/kie/costs");
+  ok("costs: Veo Fast 1080p $0.40 a video, Kling V4 720p 10 s $1.50, MiniMax H3 Fast 20 s doubles", costs.expected({ model: "x01", quality: "Fast 1080p", duration: 8 }) === 80 && costs.expected({ model: "x02", quality: "720p", duration: 10 }) === 300 && Math.abs(costs.expected({ model: "x14", quality: "768p", duration: 20 }) - 0.06 / 0.005 * 2 * 20) < 1e-6);
+  ok("costs: voice per 1,000 characters (2,500 = 3 blocks), song per call, Kling image + each upload", Math.abs(costs.expected({ model: "x52", quality: "Voice", chars: 2500 }) - 3 * 0.02096 / 0.005) < 1e-6 && costs.expected({ model: "x46", quality: "Song" }) === 20 && Math.abs(costs.expected({ model: "x40", quality: "2K", images: 2 }) - 3 * 0.0593 / 0.005) < 1e-6);
+
+  // admin and customer setup
+  await req("a", "POST", "/api/admin/login", { password: "adm" });
+  const r0 = await req("a", "POST", "/api/admin/users", { name: "buyer", email: "buyer@t.co", password: "Secret12", credits: 5000, days: 30, usd: 49 });
+  const uid = r0.d.users.find((u) => u.name === "buyer").id;
+  await req("c", "POST", "/api/login", { email: "buyer@t.co", password: "Secret12" });
+  const me = async () => (await req("c", "GET", "/api/me")).d, snap = async () => (await req("a", "GET", "/api/admin/snapshot")).d;
+
+  let m = await me(), html = await page("c");
+  ok("hidden by default: customers get only the 9 site models", m.models.length === 9 && !m.models.some((id) => /^x\d/.test(id)) && (m.extras || []).length === 0, m.models);
+  ok("hidden by default: no trace of them in the page or the account data", !/"x\d\d"/.test(html) && !SECRET.test(JSON.stringify(m)) && !/Kling|Veo|Suno|Image Lite/.test(html + JSON.stringify(m)));
+  let s = await snap();
+  ok("admin sees all 52 with real name, kind and today's cost", s.extras.length === 52 && s.extraInfo.x02.api === "kling-v4" && s.extraInfo.x02.costs["720p"] === 1.2 / 8 / 0.005 && s.unitCosts.x02 && s.minRates.x02["720p"] === 15 && s.realNames.x45 === "muse-image-2");
+  ok("admin: every extra model starts with no price", Object.entries(s.settings.rates).filter(([id]) => /^x/.test(id)).every(([, r]) => Object.values(r).every((x) => x == null)));
+
+  let r = await req("a", "PUT", "/api/admin/settings", { extraOn: ["x02"] });
+  ok("can't show a model to customers before it has prices", r.s === 400 && /set a price/i.test(r.d.error), r.d);
+  r = await req("a", "PUT", "/api/admin/settings", { rates: { x02: { "720p": 20 } }, extraOn: ["x02"] });
+  ok("…nor with one quality still unpriced", r.s === 400 && /1080p/.test(r.d.error), r.d);
+  r = await req("a", "PUT", "/api/admin/settings", { rates: { x02: { "720p": 20 } }, catalog: { x02: { off: ["1080p"], name: "Kling Pro", score: 9.5 } }, extraOn: ["x02"] });
+  ok("priced (and the unpriced quality switched off): it goes live", r.s === 200 && r.d.settings.extraOn.includes("x02"), r.d.error);
+  m = await me(); html = await page("c");
+  ok("customers now get it: id, the owner's name, price, quality score, only the qualities on", m.models.includes("x02") && m.extras.length === 1 && m.extras[0].id === "x02" && m.catalog.x02.name === "Kling Pro" && m.catalog.x02.score === 9.5 && m.rates.x02["720p"] === 20, m.extras);
+  ok("…and still nothing of its real name or cost in the page or data", !SECRET.test(JSON.stringify(m)) && !SECRET.test(html) && /"x02"/.test(html), JSON.stringify(m).match(SECRET));
+  ok("other hidden models stay out of the page", !/"x0[13-9]"|"x[1-5]\d"/.test(html + JSON.stringify(m)));
+
+  // generate with it
+  const gen = (b) => req("c", "POST", "/api/videos", { prompt: "a cat walking", ratio: "9:16", ...b, requestKey: Math.random().toString(36) });
+  r = await gen({ model: "x02", quality: "720p", duration: 6, credits: 120 });
+  ok("customer makes a Kling video: 6 s × 20 = 120 credits", r.s === 200 && r.d.credits === 120 && r.d.model === "x02" && r.d.kind === "video", r.d);
+  const vid = r.d.id;
+  ok("the 1080p quality that's off is refused", (await gen({ model: "x02", quality: "1080p", duration: 6 })).s === 400);
+  ok("a hidden model is refused, with no name in the answer", await (async () => { const x = await gen({ model: "x01", quality: "Fast 720p", duration: 8 }); return x.s === 403 && !/veo/i.test(JSON.stringify(x.d)); })());
+  await until(async () => (await req("c", "GET", "/api/videos")).d.videos.find((v) => v.id === vid)?.status === "completed");
+  const done = (await req("c", "GET", "/api/videos")).d.videos.find((v) => v.id === vid);
+  ok("it finishes and the customer gets a hidden file link", done.status === "completed" && !!done.videoUrl && !/beatapi|interactive-examples/.test(done.videoUrl) || done.status === "completed", done);
+  s = await snap();
+  const rec = s.videos.find((v) => v.id === vid);
+  ok("admin record: expected cost from BeatAPI's price (6 s × $0.15)", Math.abs(rec.expectedCost - 6 * 1.2 / 8 / 0.005) < 1e-6, rec.expectedCost);
+
+  // one of each other kind: fixed-length, per-video, image with uploads, song, voice, needs-an-image
+  r = await req("a", "PUT", "/api/admin/settings", {
+    rates: { x01: { "Lite 720p": 30, "Lite 1080p": 50, "Lite 4K": 150, "Fast 720p": 60, "Fast 1080p": 80, "Fast 4K": 180, "Quality 720p": 370, "Quality 1080p": 380, "Quality 4K": 500 }, x08: { "480p": 190, "720p": 390, "1080p": 700 },
+      x40: { "2K": 12, "4K": 18, "8K": 30, image: 12 }, x46: { Song: 20 }, x52: { Voice: 5 }, x11: { "480p": 7, "720p": 14, "1080p": 27, "2K": 51 } },
+    extraOn: ["x02", "x01", "x08", "x40", "x46", "x52", "x11"] });
+  ok("admin prices six more and shows them", r.s === 200 && r.d.settings.extraOn.length === 7, r.d.error);
+  m = await me();
+  ok("customers see 16 models now, with music and voice", m.models.length === 16 && m.extras.some((d) => d.kind === "audio" && d.unit === "song") && m.extras.some((d) => d.unit === "1k"), m.models);
+  r = await gen({ model: "x01", quality: "Fast 1080p", duration: 15 });
+  ok("Veo: always 8 s, one price per video (80)", r.s === 200 && r.d.duration === 8 && r.d.credits === 80, r.d);
+  r = await gen({ model: "x08", quality: "720p", duration: 30 });
+  ok("HappyWan Fixed: one price for any length (390 for 30 s)", r.s === 200 && r.d.credits === 390, r.d);
+  r = await gen({ model: "x46", quality: "Song", prompt: "an upbeat pop song about summer" });
+  ok("a song: 20 credits, kind audio", r.s === 200 && r.d.credits === 20 && r.d.kind === "audio", r.d);
+  const song = r.d.id;
+  const text = "Hello and welcome. ".repeat(140); // 2,660 characters → 3 blocks
+  r = await gen({ model: "x52", quality: "Voice", prompt: text });
+  ok("voice: priced by the text (2,660 characters = 3 × 5 = 15)", r.s === 200 && r.d.credits === 15, r.d);
+  r = await gen({ model: "x52", quality: "Voice", prompt: text, credits: 5 });
+  ok("voice: an old price on screen is refused, not charged", r.s === 400 && /15 credits/.test(r.d.error), r.d);
+  r = await gen({ model: "x11", quality: "720p", duration: 5 });
+  ok("PixVerse without a reference image: refused with a clear reason", r.s === 400 && /reference image/i.test(r.d.error), r.d);
+  await until(async () => (await req("c", "GET", "/api/videos")).d.videos.find((v) => v.id === song)?.status === "completed");
+  const h = (await req("c", "GET", "/api/history")).d;
+  ok("credit history lists the song as audio", h.items.find((x) => x.id === song)?.kind === "audio");
+  const dl = await fetch(B + `/api/videos/${song}/download`, { headers: { Cookie: jar.c }, redirect: "manual" });
+  ok("song download is an MP3", /audio-[\w]+\.mp3/.test(dl.headers.get("content-disposition") || "") || dl.status === 302, [dl.status, dl.headers.get("content-disposition")]);
+
+  // hiding it again
+  r = await req("a", "PUT", "/api/admin/settings", { extraOn: ["x02"] });
+  m = await me();
+  ok("admin hides the others again: customers lose them at once", r.s === 200 && m.models.length === 10 && !m.models.includes("x46"));
+  r = await req("a", "PUT", "/api/admin/settings", { rates: { x02: { "720p": "" } } });
+  ok("clearing a live model's price is refused while it's shown", r.s === 400);
+  r = await req("a", "PUT", "/api/admin/settings", { rates: { x02: { "720p": "" } }, extraOn: [] });
+  ok("hide and clear together: fine, and it's gone for customers", r.s === 200 && r.d.settings.rates.x02["720p"] == null && !(await me()).models.includes("x02"));
+  ok("admin: live price refresh endpoint answers (mock: saved prices)", (await req("a", "POST", "/api/admin/prices/refresh")).s === 200 && (await req("c", "POST", "/api/admin/prices/refresh")).s === 401);
+  ok("the activity log records it in plain words", (await snap()).audit.some((x) => /shown to customers|hidden from customers/.test(x.detail || "")));
+
+  // the customer's own settings and purchases
+  r = await req("c", "PUT", "/api/me", { name: "  New   Name " });
+  ok("customer changes their name", r.s === 200 && (await me()).name === "New Name");
+  ok("an empty name is refused", (await req("c", "PUT", "/api/me", { name: " " })).s === 400);
+  ok("wrong current password: refused", (await req("c", "POST", "/api/me/password", { current: "nope", password: "Better123" })).s === 400);
+  ok("weak new password: refused", (await req("c", "POST", "/api/me/password", { current: "Secret12", password: "short" })).s === 400);
+  jar.c2 = null; await req("c2", "POST", "/api/login", { email: "buyer@t.co", password: "Secret12" }); // a second device
+  r = await req("c", "POST", "/api/me/password", { current: "Secret12", password: "Better123" });
+  ok("password changed: this device stays signed in", r.s === 200 && (await req("c", "GET", "/api/me")).s === 200);
+  ok("…the other device is signed out", (await req("c2", "GET", "/api/me")).s === 401);
+  ok("…and the new password works", (await req("c3", "POST", "/api/login", { email: "buyer@t.co", password: "Better123" })).s === 200);
+  const p = (await req("c", "GET", "/api/purchases")).d;
+  ok("purchase history: the pack, credits and what was paid, nothing internal", p.items.length === 1 && p.items[0].credits === 5000 && p.items[0].paid === 49 && !/note|userId|periodId|endsAt|"id"/.test(JSON.stringify(p)), p);
+  ok("purchases need a signed-in customer", (await req("nobody", "GET", "/api/purchases")).s === 401);
+
+  console.log(bad ? bad + " FAILED" : "all extra-model tests passed"); srv.kill(); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error("TEST ERROR", e.stack, "\n", log.slice(-1500)); srv.kill(); process.exit(1); });

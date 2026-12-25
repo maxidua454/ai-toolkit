@@ -2,6 +2,7 @@
 // Prices from BeatAPI's own model pages, checked 2026-12-22. Server only: never sent to customers.
 // If a price changes on BeatAPI, change it here.
 const { MODELS } = require("../../public/shared/models");
+const extra = require("./extra"); // the extra models: their costs are read live from BeatAPI
 
 // One customer credit may cover at most this many API credits (1 API credit = $0.005).
 // Retail rule: 1 credit = at most $0.01 of BeatAPI cost. Packs sell credits at $0.0167 to $0.0185, so 40%+ gross margin.
@@ -22,7 +23,8 @@ const RATES = {
 };
 const PER_IMAGE = { picture: usd(0.0057) };   // per uploaded image
 
-function expected({ model, quality, duration = 0, images = 0, inputSeconds = 0 }) {
+function expected({ model, quality, duration = 0, images = 0, inputSeconds = 0, chars = 0 }) {
+  if (extra.isExtra(model)) return extra.expected({ model, quality, duration, images, chars });
   const rate = RATES[model][quality], m = MODELS[model];
   if (m.kind === "image") return rate + images * (PER_IMAGE[model] || 0);
   const long = m.duration?.longFrom && duration >= m.duration.longFrom ? m.duration.longTimes : 1;
@@ -30,10 +32,14 @@ function expected({ model, quality, duration = 0, images = 0, inputSeconds = 0 }
 }
 
 // Lowest whole-credit price that still covers our cost, in the same shape as the prices in admin.
-const minRates = Object.fromEntries(Object.values(MODELS).map((m) => [m.id, {
+const minRates = Object.fromEntries(Object.values(MODELS).filter((m) => !m.extra).map((m) => [m.id, {
   ...Object.fromEntries(m.qualities.map((q) => [q.id, Math.ceil(RATES[m.id][q.id] / API_PER_CREDIT)])),
   ...(m.hasImagePrice ? { image: Math.ceil(PER_IMAGE[m.id] / API_PER_CREDIT) } : {}),
 }]));
 // The same shape with the exact cost, for the margins in admin.
 const unitCosts = Object.fromEntries(Object.keys(RATES).map((id) => [id, { ...RATES[id], ...(PER_IMAGE[id] ? { image: PER_IMAGE[id] } : {}) }]));
-module.exports = { API_PER_CREDIT, expected, minRates, unitCosts };
+// Every model, the extra ones at today's BeatAPI price (for admin → Models).
+const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+const allUnitCosts = () => ({ ...unitCosts, ...Object.fromEntries(extra.LIST.map((e) => [e.id, extra.unitCosts(e.id)])) });
+const allMinRates = () => ({ ...minRates, ...Object.fromEntries(extra.LIST.map((e) => [e.id, map(extra.unitCosts(e.id), (c) => Math.ceil(c / API_PER_CREDIT))])) });
+module.exports = { API_PER_CREDIT, expected, minRates, unitCosts, allUnitCosts, allMinRates };

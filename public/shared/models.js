@@ -122,21 +122,24 @@
     },
   };
 
-  const typicalSeconds = (model, duration) => MODELS[model]?.kind === "image" ? 40 : Math.max(60, Math.round((duration > 0 ? duration : 10) * 5));
+  const typicalSeconds = (model, duration) => MODELS[model]?.kind === "image" ? 40 : MODELS[model]?.kind === "audio" ? 90 : Math.max(60, Math.round((duration > 0 ? duration : 10) * 5));
 
   // The price of one generation. videoSeconds = length of each uploaded reference video;
-  // part seconds count as a whole second.
-  function quote({ model, quality, duration = 0, images = 0, videoSeconds = [] }) {
+  // part seconds count as a whole second. chars = length of the text (voice models are priced per 1,000 characters).
+  function quote({ model, quality, duration = 0, images = 0, videoSeconds = [], chars = 0 }) {
     const m = MODELS[model], q = m?.qualities.find((x) => x.id === quality);
     if (!q) throw new Error("Unknown model or quality");
+    if (q.rate == null) throw new Error("No price set for this model yet");
     if (m.kind === "image") return { credits: q.rate + images * m.perImage, seconds: 0, inputSeconds: 0 };
+    if (m.kind === "audio") return { credits: m.unit === "1k" ? Math.max(1, Math.ceil(chars / 1000)) * q.rate : q.rate, seconds: 0, inputSeconds: 0 };
+    if (q.flat) return { credits: q.rate, seconds: Math.ceil(duration) || 0, inputSeconds: 0 }; // one price per video, whatever its length
     if (!(duration > 0)) throw new Error("Choose a length");
     const inputSeconds = m.billInputVideo ? videoSeconds.reduce((s, x) => s + Math.ceil(x), 0) : 0;
     const seconds = Math.ceil(duration);
     const times = m.duration.longFrom && seconds >= m.duration.longFrom ? m.duration.longTimes : 1; // longer videos cost more per second
     return { credits: (seconds + inputSeconds) * q.rate * times, seconds, inputSeconds };
   }
-  // Prices as the admin edits them: { studio: {"720p": 3}, …, picture: {"1K": 2, "2K": 4, image: 1} }
+  // Prices as the admin edits them (null = not priced yet, only on the extra models): { studio: {"720p": 3}, …, picture: {"1K": 2, "2K": 4, image: 1} }
   const getRates = () => Object.fromEntries(Object.values(MODELS).map((m) => [m.id, { ...Object.fromEntries(m.qualities.map((q) => [q.id, q.rate])), ...(m.hasImagePrice ? { image: m.perImage } : {}) }]));
   const DEFAULT_RATES = getRates();
   function applyRates(rates) {
@@ -148,19 +151,27 @@
   }
   // Names, descriptions, lengths and qualities as the admin set them: { studio: { name, about, maxSeconds, defaultSeconds, off: ["720p"], labels: { "720p": "Best" } }, … }
   const BASE = structuredClone(MODELS);
+  // Extra models, added from the server's list (the page only ever gets the ones switched on).
+  function addModels(defs) {
+    for (const d of defs || []) {
+      MODELS[d.id] = structuredClone(d); BASE[d.id] = structuredClone(d);
+      DEFAULT_RATES[d.id] = { ...Object.fromEntries(d.qualities.map((q) => [q.id, q.rate ?? null])), ...(d.hasImagePrice ? { image: d.perImage ?? null } : {}) };
+    }
+  }
   function applyCatalog(catalog) {
     for (const m of Object.values(MODELS)) {
       const b = BASE[m.id], o = catalog?.[m.id] || {};
-      m.name = o.name || b.name; m.about = o.about ?? b.about;
+      m.name = o.name || b.name; m.about = o.about ?? b.about; m.score = Number.isFinite(o.score) ? o.score : b.score ?? null;
       m.qualities.forEach((q) => { q.off = !!o.off?.includes(q.id); q.label = o.labels?.[q.id] || q.id; });
       const on = m.qualities.filter((q) => !q.off);
       m.defaultQuality = on.some((q) => q.id === b.defaultQuality) ? b.defaultQuality : (on[0] || m.qualities[0]).id;
       if (!m.duration) continue;
+      if (b.duration.fixed) continue; // one length only
       const max = Math.min(b.duration.max, Math.max(b.duration.min + 1, o.maxSeconds || b.duration.max));
       m.duration.max = max;
       m.duration.default = Math.min(max, Math.max(b.duration.min, o.defaultSeconds || b.duration.default));
       m.duration.presets = [...new Set([...b.duration.presets.filter((s) => s <= max), max])];
     }
   }
-  return { MODELS, BASE, quote, typicalSeconds, getRates, applyRates, applyCatalog };
+  return { MODELS, BASE, quote, typicalSeconds, getRates, applyRates, applyCatalog, addModels, ratios };
 });

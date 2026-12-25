@@ -1,5 +1,6 @@
 // Puts the website together: pages first, then the API.
 const express = require("express");
+require("./kie/extra"); // the extra BeatAPI models join the list before anything uses it
 const { PUBLIC } = require("./config");
 const { homePage, landingPage, SITE_URL } = require("./services/page");
 const { cookie } = require("./lib/http");

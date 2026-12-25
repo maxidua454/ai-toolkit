@@ -4,7 +4,7 @@ const C = window.STUDIO_CONFIG;
 const ACTIVE = ["queued", "waiting", "queuing", "generating"];
 const DAY = 86400000;
 
-const { MODELS, BASE, applyRates, applyCatalog } = window.StudioModels;
+const { MODELS, BASE, applyRates, applyCatalog, addModels } = window.StudioModels;
 const D = window.StudioDuration;
 // The server's clock, as seen from this computer. Credit end times and countdowns use it,
 // so a wrong clock on the admin's computer can't shift them.
@@ -73,4 +73,4 @@ const ICONS = {
   video: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>`,
 };
 
-export { D, fmtWhen, setServerClock, serverNow, clockSkewMs, C, DAY, MODELS, BASE, applyRates, applyCatalog, API_PER_CREDIT, modelOf, isImage, hasCredits, $, $$, esc, now, isActive, n0, money, compact, fmtDT, fmtDate, fmtTime, fmtDur, ago, dayKey, startOfDay, initials, avColor, toast, ICONS };
+export { D, fmtWhen, setServerClock, serverNow, clockSkewMs, C, DAY, MODELS, BASE, applyRates, applyCatalog, addModels, API_PER_CREDIT, modelOf, isImage, hasCredits, $, $$, esc, now, isActive, n0, money, compact, fmtDT, fmtDate, fmtTime, fmtDur, ago, dayKey, startOfDay, initials, avColor, toast, ICONS };

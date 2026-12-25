@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const store = require("../storage");
 const kie = require("../kie");
 const costs = require("../kie/costs");
+const extra = require("../kie/extra");
 const { wrap, httpErr } = require("../lib/http");
 const { HISTORY_FROM } = require("../config");
 const { isActive, now, uid, modelOf } = require("../lib/util");
@@ -65,7 +66,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   if (!period) throw httpErr(402, "You have no credits yet. Pick a pack to start creating");
   const M = MODELS[Object.hasOwn(MODELS, String(b.model)) ? b.model : "studio"];
   if (b.model && b.model !== M.id) throw httpErr(400, "Unknown model");
-  if (s.modelsOff.includes(M.id)) throw httpErr(403, `${M.name} is switched off right now`);
+  if (!extra.visible(s, M.id)) throw httpErr(403, M.extra ? "This model isn't available right now" : `${M.name} is switched off right now`);
   const quality = b.quality == null ? M.defaultQuality : M.qualities.find((q) => q.id === b.quality && !q.off)?.id;
   if (!quality) throw httpErr(400, "This quality isn't available");
   const prompt = String(b.prompt || "").trim();
@@ -76,6 +77,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
     duration = Math.round(Number(b.duration));
     if (duration === -1) throw httpErr(400, "Choose a length"); // the price must be known first
     duration = Math.min(M.duration.max, Math.max(M.duration.min, Number.isFinite(duration) ? duration : M.duration.default));
+    if (M.duration.fixed) duration = M.duration.max; // one length only
   }
   const okUrl = (x) => typeof x === "string" && /^https:\/\/\S+$/i.test(x) && x.length < 2000;
   const refs = b.references || {};
@@ -86,6 +88,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   const audios = real(refs.audios).slice(0, M.limits.audios);
   if (M.limits.total && images.length + videos.length + audios.length > M.limits.total) throw httpErr(400, `Up to ${M.limits.total} references in total`);
   if (ratio === "auto" && M.autoNeedsImage && !images.length) ratio = M.defaultRatio;
+  if (M.needsImage && !images.length) throw httpErr(400, `${M.name} needs at least one reference image`);
   const background = M.transparent && b.background === "transparent" ? "transparent" : null;
   let previous = null;
   if (b.previousVideoId) {
@@ -111,8 +114,8 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   if (M.billInputVideo && secs.some((x) => !x)) throw httpErr(400, "We couldn't read the length of a reference video. Save it as a normal MP4 and try again");
   if (M.limits.clipMinSeconds && secs.some((x) => x < M.limits.clipMinSeconds)) throw httpErr(400, `Reference videos must be at least ${M.limits.clipMinSeconds} seconds`);
   if (secs.reduce((a, x) => a + (x || 0), 0) > M.limits.videoTotalSeconds + 0.05) throw httpErr(400, `Reference videos can total up to ${M.limits.videoTotalSeconds} seconds`);
-  const price = quote({ model: M.id, quality, duration, images: images.length, videoSeconds: secs });
-  const expectedCost = costs.expected({ model: M.id, quality, duration, images: images.length, inputSeconds: price.inputSeconds });
+  const price = quote({ model: M.id, quality, duration, images: images.length, videoSeconds: secs, chars: prompt.length });
+  const expectedCost = costs.expected({ model: M.id, quality, duration, images: images.length, inputSeconds: price.inputSeconds, chars: prompt.length });
   // The customer agreed to the price on screen; never charge a different one.
   if (b.credits != null && Number(b.credits) !== price.credits) throw httpErr(400, `The price is ${price.credits} credits. Please check it and press Generate again`);
   const c = await creditState(req.user.id, period);
@@ -176,7 +179,8 @@ router.get("/videos/:id/stream", requireUser, wrap(async (req, res) => {
 // otherwise sent by this server as an attachment so the browser saves it straight away.
 router.get("/videos/:id/download", requireUser, wrap(async (req, res) => {
   const v = await readyFile(req);
-  const kind = MODELS[modelOf(v)].kind, ext = kind === "image" ? ((v.videoUrl.match(/\.(png|jpe?g|webp)(?:\?|$)/i) || [])[1] || "png").toLowerCase() : "mp4";
+  const kind = MODELS[modelOf(v)].kind, found = (re, fallback) => ((v.videoUrl.match(re) || [])[1] || fallback).toLowerCase();
+  const ext = kind === "image" ? found(/\.(png|jpe?g|webp)(?:\?|$)/i, "png") : kind === "audio" ? found(/\.(mp3|wav|m4a|ogg|flac)(?:\?|$)/i, "mp3") : "mp4";
   const name = `${kind}-${v.id.slice(-8)}.${ext}`;
   if (mediaOn()) return res.redirect(hide(v.videoUrl, name) + "?dl=1");
   await streamFile(req, res, await downloadLink(v), name);

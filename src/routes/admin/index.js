@@ -22,7 +22,13 @@ router.use((req, res, next) => { // every saved change reaches open customer pag
   if (req.method !== "GET") res.on("finish", () => { if (res.statusCode < 400) { tellPages(); scheduleExpiry().catch((e) => console.error("[expiry]", e.message)); } });
   next();
 });
-router.get("/snapshot", wrap(async (req, res) => res.json(await snapshot())));
+router.get("/snapshot", wrap(async (req, res) => {
+  const extra = require("../../kie/extra");
+  if (Date.now() - extra.lastRefresh() > 10 * 60000) extra.refreshPrices().catch(() => {}); // keep BeatAPI's prices fresh while the admin is looking
+  res.json(await snapshot());
+}));
+// Read BeatAPI's prices again right now (admin → Models → Refresh prices)
+router.post("/prices/refresh", wrap(async (req, res) => { await require("../../kie/extra").refreshPrices(); res.json(await snapshot()); }));
 router.use(require("./users"));
 router.use(require("./credits"));
 router.use(require("./videos"));

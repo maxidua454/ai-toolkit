@@ -1,7 +1,8 @@
 // Shared helpers: page lookups, dates, sizes, numbers and small messages.
 
 const C = window.STUDIO_CONFIG;
-const { MODELS, quote, applyRates, applyCatalog } = window.StudioModels;
+const { MODELS, quote, applyRates, applyCatalog, addModels } = window.StudioModels;
+addModels(window.STUDIO_START.extras || []); // the extra models the owner switched on (only those reach this page)
 applyCatalog(window.STUDIO_START.catalog); // the owner's names for the models
 
 const KINDS = ["image", "video", "audio"];
@@ -46,8 +47,10 @@ const fmtN = (n) => Number(n || 0).toLocaleString();
 const fmtCredits = (n) => `${fmtN(n)} credit${n === 1 ? "" : "s"}`;
 const modelOf = (v) => MODELS[v.model] || MODELS.studio;
 const qualityOf = (v) => { const id = v.quality || "720p"; return modelOf(v).qualities.find((q) => q.id === id)?.label || id; }; // the owner's label
-const noun = (v) => modelOf(v).kind; // "video" or "image"
-const Noun = (v) => (noun(v) === "image" ? "Image" : "Video");
+const noun = (v) => modelOf(v).kind; // "video", "image" or "audio"
+const Noun = (v) => ({ image: "Image", audio: "Audio" }[noun(v)] || "Video");
+// What one credit price buys on this model: a second, a video, an image, a song or 1,000 characters
+const unitOf = (m) => m.kind === "image" ? "image" : m.unit === "song" ? "song" : m.unit === "1k" ? "1k chars" : m.qualities[0]?.flat ? "video" : "sec";
 
 function toast(msg, type = "") {
   const el = document.createElement("div");
@@ -68,4 +71,4 @@ const ratioCss = (v) => {
   return /^\d+:\d+$/.test(v.ratio) ? v.ratio.replace(":", " / ") : "16 / 9";
 };
 
-export { C, MODELS, quote, applyRates, applyCatalog, KINDS, LABEL, $, $$, esc, uid, now, isActive, fmtDateTime, fmtDur, fmtElapsed, fmtBytes, fmtN, fmtCredits, modelOf, qualityOf, noun, Noun, toast, ratioBox, ratioCss };
+export { C, MODELS, quote, applyRates, applyCatalog, addModels, unitOf, KINDS, LABEL, $, $$, esc, uid, now, isActive, fmtDateTime, fmtDur, fmtElapsed, fmtBytes, fmtN, fmtCredits, modelOf, qualityOf, noun, Noun, toast, ratioBox, ratioCss };

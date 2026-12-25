@@ -6,7 +6,8 @@ const { ApiError, USD_PER_UNIT } = require("./client");
 const mockTasks = new Map();
 const mockSeen = new Map();
 const mock = {
-  createTask(body, expectedCost) {
+  createTask(sent, expectedCost) {
+    const body = sent.input || sent; // music and voice go as { reference, input }
     const id = "task_mock_" + Date.now() + "_" + crypto.randomBytes(3).toString("hex");
     const secs = body.duration > 0 ? body.duration : 12;
     // Test prompts: [fail-once] [fail-always] [policy]; otherwise 8% random failures.
@@ -29,11 +30,12 @@ const mock = {
     if (el < t.total * 0.2) return { ...base, status: "queued" };
     if (el < t.total) return { ...base, status: "processing" };
     if (t.fail) return { ...base, status: "failed", completed_at: s(t.at + t.total), error_code: t.code, error_message: t.failMsg, retryable: t.retryable };
-    const url = /^(seedream|gpt-image|nano-banana)/.test(t.body.model) ? "https://interactive-examples.mdn.mozilla.net/media/cc0-images/grapefruit-slice-332-332.jpg" : "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+    const url = /^(suno|lyria|seed-tts)/.test(t.body.model) ? "https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3"
+      : /^(seedream|gpt-image|nano-banana|flux|qwen|kling-image|minimax-h3-image|grok-imagine-image|muse-image)/.test(t.body.model) ? "https://interactive-examples.mdn.mozilla.net/media/cc0-images/grapefruit-slice-332-332.jpg" : "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
     return {
       ...base, status: "succeeded", completed_at: s(t.at + t.total),
       usage: { ...base.usage, credits_charged: t.cost * USD_PER_UNIT, credits_settled: t.cost * USD_PER_UNIT, billable_duration_seconds: t.body.duration > 0 ? t.body.duration : undefined },
-      output: { url, media: [{ type: /\.jpg$/.test(url) ? "image" : "video", url }] },
+      output: { url, media: [{ type: /\.jpg$/.test(url) ? "image" : /\.mp3$/.test(url) ? "audio" : "video", url }] },
     };
   },
 };

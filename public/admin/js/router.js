@@ -1,5 +1,5 @@
 // Shows the right page and refreshes it.
-import { applyRates, applyCatalog, $, $$, now, n0, fmtTime, ago, ICONS } from "./core/format.js";
+import { applyRates, applyCatalog, addModels, $, $$, now, n0, fmtTime, ago, ICONS } from "./core/format.js";
 import { state, stats } from "./core/state.js";
 import { tipHide, drawCharts } from "./ui/charts.js";
 import { getPlan } from "./ui/parts.js";
@@ -27,7 +27,7 @@ const PAGES = {
   settings: { title: "Settings", sub: () => "Generation, package, alerts and security", render: renderSettings },
   site: { title: "Website", sub: () => "Branding, content and interface labels", render: renderSite },
   home: { title: "Home page", sub: () => "Everything visitors see before they sign in", render: renderHome },
-  models: { title: "Models & pricing", sub: () => "Display names, quality labels, pricing and margins", render: renderModels },
+  models: { title: "Models & pricing", sub: () => "Your models and every other BeatAPI model: names, prices, margins and what customers see", render: renderModels },
 };
 
 
@@ -48,7 +48,7 @@ function sidebarStatus() {
   $("#sideStatus").innerHTML = `<b>BeatAPI</b> · ${n0(d.kie.balance)} credits<br>${d.settings.paused ? `<span style="color:var(--warn)">Generation paused</span>` : "Generation on"}`;
 }
 function rerender() {
-  applyRates(state.data.settings.rates); applyCatalog(state.data.settings.catalog);
+  addModels(state.data.extras || []); applyRates(state.data.settings.rates); applyCatalog(state.data.settings.catalog);
   $(".brand-name").textContent = state.data.settings.site.name;
   tipHide();
   const p = PAGES[state.page] || PAGES.overview;

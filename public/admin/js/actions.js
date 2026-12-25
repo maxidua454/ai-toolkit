@@ -94,6 +94,11 @@ document.addEventListener("click", async (e) => {
   if (id === "homeOriginal") { $("#page").innerHTML = homeForm(state.data.defaults.home); dirty(); toast("Defaults loaded. Save to apply"); }
   if (id === "saveHome") save({ home: readHome() }, "Home page published");
   if (id === "saveModels") save(readModels(), "Changes published");
+  if (id === "refreshPrices") {
+    if ($(".save-bar.is-dirty")) return toast("Save or reset your changes first, then refresh the prices", "warn");
+    e.target.closest("button").disabled = true;
+    try { state.data = await state.api.refreshPrices(); toast("BeatAPI prices updated", "ok"); rerender(); } catch (err) { toast(err.message, "err"); e.target.closest("button").disabled = false; }
+  }
   if (id === "refreshBal" || id === "refreshBal2") { state.data = await state.api.refreshBalance(); toast("Balance refreshed from BeatAPI", "ok"); rerender(); }
   if (id === "exportCsv") exportCsv();
   if (id === "anRefresh") reloadAnalytics();

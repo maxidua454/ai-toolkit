@@ -44,6 +44,7 @@ function renderModal(v, liveOnly = false) {
     else if (v.status === "failed") media.innerHTML = `<div class="fail"><span class="fail-icon">${ICON.alert}</span><b>This ${noun(v)} couldn't be made</b><span>${esc(v.error || "Please try again.")}</span></div>`;
     else if (isExpired(v)) media.innerHTML = `<div class="expired"><b>This ${noun(v)} has expired</b><span>${Noun(v)}s stay available for ${keepText()} after they're ready.</span></div>`;
     else if (v.videoUrl && noun(v) === "image") media.innerHTML = `<img src="${esc(v.videoUrl)}" alt="">`;
+    else if (v.videoUrl && noun(v) === "audio") media.innerHTML = `<div class="audio-big"><span class="audio-art">${ICON.audio.replace('width="11" height="11"', 'width="56" height="56"')}</span><audio src="${esc(v.videoUrl)}" controls autoplay></audio></div>`;
     else if (v.videoUrl) media.innerHTML = `<video src="${esc(v.videoUrl)}" controls autoplay playsinline></video>`;
     else media.innerHTML = "";
   }
@@ -65,8 +66,8 @@ function renderModal(v, liveOnly = false) {
 
   $("#modalPrompt").innerHTML = esc(v.prompt).replace(/@(Image|Video|Audio)\d+/g, (m) => `<span class="m">${m}</span>`);
   const tags = [
-    v.ratio === "auto" ? "Auto ratio" : v.ratio,
-    ...(noun(v) === "image" ? [] : [v.duration > 0 ? `${v.duration}s requested` : "Auto length"]),
+    ...(noun(v) === "audio" ? [] : [v.ratio === "auto" ? "Auto ratio" : v.ratio]),
+    ...(noun(v) === "video" ? [v.duration > 0 ? `${v.duration}s requested` : "Auto length"] : []),
     `${modelOf(v).name} · ${qualityOf(v)}`,
   ];
   if (v.previousVideoId) tags.push("Continuation");
@@ -76,7 +77,7 @@ function renderModal(v, liveOnly = false) {
 
   const done = v.status === "completed" && !isExpired(v);
   $("#modalActions").innerHTML = done
-    ? `<button class="btn primary" data-act="download">${ICON.download}Download ${noun(v) === "image" ? "image" : "MP4"}</button>
+    ? `<button class="btn primary" data-act="download">${ICON.download}Download ${{ image: "image", audio: "audio" }[noun(v)] || "MP4"}</button>
        ${modelOf(v).canContinue ? `<button class="btn" data-act="continue">${ICON.cont}Continue</button>` : ""}
        <button class="btn full" data-act="reuse">${ICON.reuse}Reuse prompt & settings</button>`
     : v.status === "failed"
@@ -115,7 +116,7 @@ function factsHTML(v) {
     ["Total time", end ? fmtDur(end - t.requestedAt) : isActive(v) ? fmtDur(now() - t.requestedAt) + "…" : "—"],
     ["Render time", t.startedAt && end ? fmtDur(end - t.startedAt) : "—"],
     noun(v) === "video" && ["Length", v.actualDuration ? `${v.actualDuration}s` : v.duration > 0 ? `${v.duration}s (requested)` : "Auto"],
-    ["Size", v.width && v.height ? `${v.width}×${v.height}` : "—"],
+    noun(v) !== "audio" && ["Size", v.width && v.height ? `${v.width}×${v.height}` : "—"],
     v.credits && ["Credits", v.status === "completed" ? fmtN(v.credits) : v.status === "failed" ? `0 (${fmtN(v.credits)} returned)` : `${fmtN(v.credits)} reserved`],
     ["ID", `<span data-copy="${esc(v.id)}" title="Copy" style="cursor:copy">${esc(v.id)}</span>`],
   ];

@@ -1,5 +1,5 @@
 // The gallery: cards, progress, filters and what each card can do.
-import { KINDS, $, $$, esc, now, isActive, fmtElapsed, fmtCredits, modelOf, noun, Noun, toast, ratioCss, qualityOf } from "../core/format.js";
+import { KINDS, MODELS, $, $$, esc, now, isActive, fmtElapsed, fmtCredits, modelOf, noun, Noun, toast, ratioCss, qualityOf } from "../core/format.js";
 import { state, subs, els } from "../core/state.js";
 import { syncPrompt } from "./prompt.js";
 import { setModel, setRatio, setDuration, setContinue } from "./options.js";
@@ -8,9 +8,9 @@ import { refreshMe } from "./account.js";
 
 // ═════════ Gallery ═════════
 function counts() {
-  const c = { all: state.videos.length, video: 0, image: 0, active: 0, completed: 0, failed: 0 };
+  const c = { all: state.videos.length, video: 0, image: 0, audio: 0, active: 0, completed: 0, failed: 0 };
   for (const v of state.videos) {
-    if (v.kind === "image") c.image++; else c.video++;
+    if (v.kind === "image") c.image++; else if (v.kind === "audio") c.audio++; else c.video++;
     if (isActive(v)) c.active++; else if (v.status === "completed") c.completed++; else if (v.status === "failed") c.failed++;
   }
   return c;
@@ -18,8 +18,7 @@ function counts() {
 function visibleVideos() {
   const q = state.search.trim().toLowerCase();
   return state.videos.filter((v) => {
-    if (state.filter === "video" && v.kind === "image") return false;
-    if (state.filter === "image" && v.kind !== "image") return false;
+    if (["video", "image", "audio"].includes(state.filter) && (v.kind || "video") !== state.filter) return false;
     if (state.filter === "active" && !isActive(v)) return false;
     if (state.filter === "completed" && v.status !== "completed") return false;
     if (state.filter === "failed" && v.status !== "failed") return false;
@@ -82,6 +81,8 @@ function cardInner(v) {
     media = `<div class="expired"><b>Expired</b><span>${Noun(v)}s stay available for ${keepText()} after they're ready. Download them right away next time.</span></div>`;
   } else if (v.videoUrl && noun(v) === "image") {
     media = `<img src="${esc(v.videoUrl)}" alt="" loading="lazy" data-result>`;
+  } else if (v.videoUrl && noun(v) === "audio") {
+    media = `<div class="audio-card"><span class="audio-art">${ICON.audio.replace('width="11" height="11"', 'width="34" height="34"')}</span><audio src="${esc(v.videoUrl)}" controls preload="none"></audio></div>`;
   } else if (v.videoUrl) {
     media = `<video src="${esc(v.videoUrl)}" muted loop playsinline preload="metadata"></video>`;
   } else media = "";
@@ -96,16 +97,16 @@ function cardInner(v) {
     </div>` : v.status === "failed" ? `
     <div class="card-actions"><button class="card-action" data-act="reuse" title="Try again with this prompt">${ICON.reuse}</button><button class="card-action del" data-act="delete" title="Delete">${ICON.trash}</button></div>` : "";
   return `
-    <div class="card-media" style="aspect-ratio:${ratioCss(v)}">${media}</div>
+    <div class="card-media" style="aspect-ratio:${noun(v) === "audio" ? "4 / 3" : ratioCss(v)}">${media}</div>
     <div class="card-overlay">
       <div class="card-top">
         <span class="status-pill ${statusClass}"><i></i>${esc(statusText)}</span>
-        <span class="card-meta">${expChip}<span class="chip">${esc(noun(v) === "image" ? qualityOf(v) : durText(v))}</span></span>
+        <span class="card-meta">${expChip}<span class="chip">${esc(noun(v) === "video" ? durText(v) : qualityOf(v))}</span></span>
       </div>
       <div class="card-bottom">
         <div class="card-prompt">${esc(v.prompt)}</div>
         <div class="card-meta" style="justify-content:space-between">
-          <span class="card-meta"><span class="chip">${esc(v.ratio === "auto" ? "Auto" : v.ratio)}</span>${refChips(v)}</span>
+          <span class="card-meta">${noun(v) === "audio" ? `<span class="chip">${esc(modelOf(v).name)}</span>` : `<span class="chip">${esc(v.ratio === "auto" ? "Auto" : v.ratio)}</span>`}${refChips(v)}</span>
           ${actions}
         </div>
       </div>
@@ -126,6 +127,9 @@ function expiresText(v) {
 function renderGallery() {
   const c = counts();
   for (const k of Object.keys(c)) { const el = $(`[data-count="${k}"]`); if (el) el.textContent = c[k]; }
+  // the Audio tab only when there is music or voice to show, or a model that makes it
+  const audioTab = $('[data-filter="audio"]');
+  if (audioTab) audioTab.hidden = !c.audio && !(state.me?.models || []).some((id) => MODELS[id]?.kind === "audio");
 
   const list = visibleVideos();
   els.empty.hidden = state.videos.length > 0;
@@ -195,7 +199,7 @@ els.gallery.addEventListener("mouseout", (e) => {
   if (card && !card.contains(e.relatedTarget)) { const vid = card.querySelector("video"); if (vid) { vid.pause(); } }
 });
 els.gallery.addEventListener("click", (e) => {
-  const card = e.target.closest(".card"); if (!card) return;
+  const card = e.target.closest(".card"); if (!card || e.target.closest("audio")) return; // the audio player works on its own
   const v = state.videos.find((x) => x.id === card.dataset.id); if (!v) return;
   const btn = e.target.closest("[data-act]"), act = btn?.dataset.act;
   if (act) { e.stopPropagation(); return doAction(act, v, btn); }

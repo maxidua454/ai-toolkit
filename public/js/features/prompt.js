@@ -2,7 +2,8 @@
 import { KINDS, LABEL, esc } from "../core/format.js";
 import { state, els } from "../core/state.js";
 import { thumbHTML } from "./references.js";
-import { updateHint, generate } from "./generate.js";
+import { updateHint, updateEstimate, generate } from "./generate.js";
+import { M } from "../core/state.js";
 
 // ═════════ Composer: prompt + @mentions ═════════
 const MENTION_RE = /@(Image|Video|Audio)(\d+)/g;
@@ -32,6 +33,7 @@ function syncPrompt() {
   autoGrow();
   els.hl.scrollTop = els.prompt.scrollTop;
   updateHint();
+  if (M.unit === "1k") updateEstimate(); // voice is priced by the length of the text
 }
 els.prompt.addEventListener("input", () => { state.skipMentionCheck = false; syncPrompt(); updateMentionMenu(); });
 els.prompt.addEventListener("scroll", () => { els.hl.scrollTop = els.prompt.scrollTop; });

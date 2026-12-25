@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   rates: {},       // prices changed in admin (empty = the defaults in public/models.js)
   defaultModel: "studio", // picked for new customers
   modelsOff: [],   // models customers can't use right now (also switched off by itself if a price jumps)
+  extraOn: [],     // extra BeatAPI models shown to customers (each only once it has its prices)
 };
 const UPLOAD = {
   image: { types: ["image/jpeg", "image/png", "image/webp"], max: 50_000_000 },

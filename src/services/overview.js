@@ -2,6 +2,7 @@
 const store = require("../storage");
 const kie = require("../kie");
 const costs = require("../kie/costs");
+const extra = require("../kie/extra");
 const { now, modelOf } = require("../lib/util");
 const { settings } = require("./settings");
 const { DEFAULT_SITE, DEFAULT_CATALOG, REAL_NAMES } = require("./catalog");
@@ -23,7 +24,9 @@ async function snapshot() {
     removed: Object.fromEntries(users.filter((u) => u.status === "removed").map((u) => [u.id, u.name])),
     defaults: { site: DEFAULT_SITE, catalog: DEFAULT_CATALOG, home: DEFAULT_HOME }, realNames: REAL_NAMES,
     videos: videos.map((v) => ({ ...v, model: modelOf(v), kie: { ...v.kie, raw: undefined } })),
-    topups, sales, audit: auditList, settings: { ...s, rates: getRates() }, minRates: costs.minRates, unitCosts: costs.unitCosts,
+    topups, sales, audit: auditList, settings: { ...s, rates: getRates() }, minRates: costs.allMinRates(), unitCosts: costs.allUnitCosts(),
+    // the extra models: what each accepts (for the admin page) and, admin only, real name and today's BeatAPI price
+    extras: extra.DEFS, extraInfo: extra.adminInfo(), pricesAt: extra.lastRefresh(),
     // no key yet: no balance (an older saved number would belong to another account)
     kie: kie.configured() ? k || { balance: 0, checkedAt: null } : { balance: 0, checkedAt: null, noKey: true },
     server: { store: store.kind, kie: kie.configured() ? (kie.isMock() ? "mock" : "configured") : "missing", kieKeyEnd: kie.keyEnd() },

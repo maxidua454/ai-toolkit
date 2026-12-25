@@ -6,6 +6,7 @@ import { site } from "../core/site.js";
 const ICO = {
   video: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></svg>',
   image: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>',
+  audio: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   copy: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6 6 18"/></svg>',
 };
@@ -30,7 +31,7 @@ document.body.appendChild(panel);
 
 const nameOf = (x) => MODELS[x.model]?.name || "Generation";
 const qualityOf = (x) => MODELS[x.model]?.qualities.find((q) => q.id === x.quality)?.label || x.quality || "";
-const what = (x) => [x.kind === "image" ? "Image" : "Video", nameOf(x), qualityOf(x), x.duration ? `${x.duration}s` : "", x.transparent ? "transparent background" : ""].filter(Boolean).join(" · ");
+const what = (x) => [{ image: "Image", audio: "Audio" }[x.kind] || "Video", nameOf(x), qualityOf(x), x.duration ? `${x.duration}s` : "", x.transparent ? "transparent background" : ""].filter(Boolean).join(" · ");
 const time = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 const dateTime = (ms) => new Date(ms).toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 function dayOf(ms) {

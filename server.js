@@ -27,4 +27,8 @@ loadKieKey().catch((e) => console.error("[kie key]", e.message)).then(() => app.
   startTracker();
   scheduleExpiry().catch((e) => console.error("[expiry]", e.message));
   setInterval(() => loadKieKey().catch(() => {}), 60000).unref(); // only does something if the first try failed
+  // BeatAPI's prices for the extra models: read now and every 30 minutes (free, no key needed)
+  const extra = require("./src/kie/extra");
+  extra.refreshPrices().catch(() => {});
+  setInterval(() => extra.refreshPrices().catch(() => {}), 30 * 60000).unref();
 }));
