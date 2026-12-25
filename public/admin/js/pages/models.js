@@ -67,10 +67,11 @@ function extraCard(m, catalog) {
   const c = catalog[m.id], info = state.data.extraInfo[m.id], D = BASE[m.id].duration;
   const [cls, text, key] = extraState(m.id), st = state.data.settings;
   const shown = (st.extraOn || []).includes(m.id) && !(st.modelsOff || []).includes(m.id);
-  const cheapest = Math.min(...Object.values(info.costs)) * stats().costPerCredit;
+  const cheapest = Math.min(...Object.entries(info.costs).filter(([k]) => k !== "image").map(([, v]) => v)) * stats().costPerCredit;
   const facts = [KIND[m.kind], info.flat ? "one price per video" : null, info.sound && m.kind === "video" ? "with sound" : m.kind === "video" ? "silent" : null,
     m.limits.images ? `${m.limits.images} reference image${m.limits.images > 1 ? "s" : ""}${m.frames ? " (first/last frame)" : ""}` : m.kind !== "audio" ? "text only" : null,
-    m.needsImage ? "needs an image" : null].filter(Boolean).join(" · ");
+    m.needsImage ? "needs an image" : null,
+    info.refCost > 0 && !m.hasImagePrice ? `BeatAPI adds ${money(info.refCost * stats().costPerCredit)} per reference image (counted in real cost)` : null].filter(Boolean).join(" · ");
   return `<details class="panel xmodel" data-model-card="${m.id}" data-extra="${m.id}" data-kind="${m.kind}" data-state="${key}" data-find="${esc(`${c.name} ${info.api} ${m.kind}`.toLowerCase())}" ${key === "shown" || key === "auto" ? "open" : ""}>
     <summary class="xmodel-sum"><span class="xk xk-${m.kind}">${KIND[m.kind]}</span><b>${esc(c.name)}</b><span class="tag">${esc(info.api)}</span>
       <span class="xstate s-${cls}">${text}</span><span class="xfrom">from ${money(cheapest)} / ${unitOf(m)}</span></summary>

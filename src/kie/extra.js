@@ -37,16 +37,22 @@ function unitCost(e, q) {
   const perUnit = e.unit === "1k" && live.usd(e.api, q.tier) != null ? usd / 1000 : usd / q.per; // live TTS price is per 1M characters
   return Math.round((perUnit / USD_PER_UNIT) * 10000) / 10000;
 }
+// Today's cost of one uploaded reference image, in API credits (0 when the model doesn't charge for them).
+function refCost(e, q) {
+  const usd = live.refUsd(e.api, q.tier) ?? e.refUsd ?? 0;
+  return Math.round((usd / USD_PER_UNIT) * 10000) / 10000;
+}
+const maxRefCost = (e) => Math.max(0, ...e.q.map((q) => refCost(e, q)));
 function unitCosts(id) {
   const e = BY_ID[id];
   const out = Object.fromEntries(e.q.map((q) => [q.id, unitCost(e, q)]));
-  if (e.perInputImage) out.image = Math.max(...Object.values(out)); // each uploaded image is billed once more, at the image's tier: the dearest is the safe figure
+  if (e.perInputImage) out.image = maxRefCost(e); // BeatAPI's own price per reference image
   return out;
 }
 // What one generation should cost us, in API credits.
 function expected({ model, quality, duration = 0, images = 0, chars = 0 }) {
   const e = BY_ID[model], q = e.q.find((x) => x.id === quality), unit = unitCost(e, q);
-  if (e.kind === "image") return unit * (1 + (e.perInputImage ? images : 0));
+  if (e.kind === "image") return unit + images * refCost(e, q);
   if (e.unit === "1k") return unit * Math.max(1, Math.ceil(chars / 1000));
   if (e.unit === "song" || e.flat) return unit;
   const long = e.dur?.longFrom && duration >= e.dur.longFrom ? e.dur.longTimes : 1;
@@ -87,7 +93,7 @@ const visibleDefs = (s) => DEFS.filter((d) => visible(s, d.id));
 function adminInfo() {
   return Object.fromEntries(LIST.map((e) => [e.id, {
     api: e.api, kind: e.kind, unit: e.unit, estimate: !!e.estimate, flat: !!e.flat, sound: !!e.audio,
-    costs: unitCosts(e.id), checkedAt: live.checkedAt(e.api),
+    costs: unitCosts(e.id), refCost: maxRefCost(e), checkedAt: live.checkedAt(e.api),
   }]));
 }
 const refreshPrices = () => live.refresh(LIST.map((e) => e.api));

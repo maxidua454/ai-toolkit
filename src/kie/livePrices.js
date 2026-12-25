@@ -12,7 +12,9 @@ async function readOne(api) {
   const d = (await r.json())?.data;
   const tiers = d?.pricing?.tiers;
   if (!Array.isArray(tiers)) throw new Error("no prices for " + api);
-  prices.set(api, { tiers: Object.fromEntries(tiers.map((t) => [t.id, Number(t.price_usd)])), at: Date.now() });
+  // Some models also charge a little for each reference image the customer uploads ("surcharges").
+  const ref = (t) => Number((t.surcharges || []).find((s) => s.unit === "reference_image")?.price_usd);
+  prices.set(api, { tiers: Object.fromEntries(tiers.map((t) => [t.id, Number(t.price_usd)])), refs: Object.fromEntries(tiers.map((t) => [t.id, ref(t)])), at: Date.now() });
 }
 
 // Reads every model again, a few at a time. Several callers at once share one run.
@@ -30,7 +32,9 @@ function refresh(apis) {
 
 // Today's price of one tier in dollars, or null when it hasn't been read (then the saved one is used).
 const usd = (api, tier) => { const p = prices.get(api)?.tiers?.[tier]; return Number.isFinite(p) ? p : null; };
+// Today's price of one reference image at that tier, or null when BeatAPI lists none / it hasn't been read.
+const refUsd = (api, tier) => { const p = prices.get(api)?.refs?.[tier]; return Number.isFinite(p) ? p : null; };
 const checkedAt = (api) => prices.get(api)?.at || null;
 const lastRefresh = () => lastRun;
 
-module.exports = { refresh, usd, checkedAt, lastRefresh };
+module.exports = { refresh, usd, refUsd, checkedAt, lastRefresh };

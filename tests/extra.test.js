@@ -40,7 +40,9 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
   // what they cost us (the saved price; the live one replaces it on the real server)
   const costs = require(D + "src/kie/costs");
   ok("costs: Veo Fast 1080p $0.40 a video, Kling V4 720p 10 s $1.50, MiniMax H3 Fast 20 s doubles", costs.expected({ model: "x01", quality: "Fast 1080p", duration: 8 }) === 80 && costs.expected({ model: "x02", quality: "720p", duration: 10 }) === 300 && Math.abs(costs.expected({ model: "x14", quality: "768p", duration: 20 }) - 0.06 / 0.005 * 2 * 20) < 1e-6);
-  ok("costs: voice per 1,000 characters (2,500 = 3 blocks), song per call, Kling image + each upload", Math.abs(costs.expected({ model: "x52", quality: "Voice", chars: 2500 }) - 3 * 0.02096 / 0.005) < 1e-6 && costs.expected({ model: "x46", quality: "Song" }) === 20 && Math.abs(costs.expected({ model: "x40", quality: "2K", images: 2 }) - 3 * 0.0593 / 0.005) < 1e-6);
+  ok("costs: voice per 1,000 characters (2,500 = 3 blocks), song per call, Kling image + each upload", Math.abs(costs.expected({ model: "x52", quality: "Voice", chars: 2500 }) - 3 * 0.02096 / 0.005) < 1e-6 && costs.expected({ model: "x46", quality: "Song" }) === 20 && Math.abs(costs.expected({ model: "x40", quality: "2K", images: 2 }) - (0.0593 + 2 * 0.0026) / 0.005) < 1e-6
+    && Math.abs(costs.expected({ model: "x38", quality: "2K", images: 3 }) - (0.0252 + 3 * 0.002) / 0.005) < 1e-6
+    && Math.abs(costs.allUnitCosts().x40.image - 0.0026 / 0.005) < 1e-6);
 
   // admin and customer setup
   await req("a", "POST", "/api/admin/login", { password: "adm" });
