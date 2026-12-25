@@ -90,6 +90,7 @@ function renderModels() {
   const q = pick.q.trim().toLowerCase();
   let shown = all.filter((m) => (pick.kind === "all" || m.kind === pick.kind) && (!q || `${m.name} ${m.about}`.toLowerCase().includes(q)));
   if (SORT_FN[pick.sort]) shown = [...shown].sort(SORT_FN[pick.sort]);
+  shown = [...shown.filter((m) => m.id === "studio"), ...shown.filter((m) => m.id !== "studio")]; // Seedance 2.5 always first, whatever the sorting
   const list = els.modelPop.querySelector(".model-list");
   list.innerHTML = !shown.length ? `<div class="model-empty">No model matches “${esc(pick.q.trim())}”</div>`
     : pick.kind === "all" && !q && kinds.length > 1
