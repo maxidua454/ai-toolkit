@@ -11,6 +11,7 @@ import { closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passw
 import { rerender } from "./router.js";
 import { reloadAnalytics } from "./pages/analytics.js";
 import { readPayments } from "./pages/payments.js";
+import { apiKeyClick } from "./pages/apikeys.js";
 
 async function save(changes, done) {
   try { state.data = await state.api.saveSettings(changes); } catch (err) { return toast(err.message, "err"); }
@@ -35,6 +36,7 @@ document.addEventListener("change", async (e) => {
   if (e.target.id === "vUser") { state.vf.user = e.target.value; updateVideoTable(); }
 });
 document.addEventListener("click", async (e) => {
+  if (state.page === "apikeys" && await apiKeyClick(e, { toast, rerender })) return;
   const seg = e.target.closest("[data-seg] button");
   if (seg) {
     const which = seg.parentElement.dataset.seg, v = seg.dataset.v;

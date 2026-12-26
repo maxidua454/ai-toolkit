@@ -135,3 +135,14 @@ details[open] > .xmodel-sum::before { transform: rotate(45deg); }
 .cc.in { background: linear-gradient(180deg, #ff9933 0 33%, #fff 33% 66%, #138808 66%); color: #000080; }
 .cc.ww { background: var(--surface-3); color: var(--muted); }
 .pay-tabs button { display: inline-flex; align-items: center; white-space: nowrap; }
+
+/* API keys page */
+.key-form { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 8px; }
+.key-form .select { flex: 1 1 260px; min-width: 0; }
+.key-form .field { flex: 1 1 220px; min-width: 0; }
+.key-new { border-color: rgba(83,197,86,.45); }
+.key-box { display: flex; gap: 10px; align-items: center; margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.18); }
+.key-box code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: "Geist Mono", ui-monospace, monospace; font-size: 14px; }
+.key-tbl td small { display: block; margin-top: 2px; }
+.key-acts { white-space: nowrap; text-align: right; }
+.key-acts .btn + .btn { margin-left: 6px; }

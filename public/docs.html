@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>API documentation · Graphico AI Labs</title>
+<meta name="description" content="Connect your platform to Graphico AI Labs: create AI videos, images and audio with one API key.">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/docs.css">
+</head>
+<body>
+<!-- API documentation for customers who connect their own platform. The API itself: src/routes/api.js -->
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/" aria-label="Home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="370 190 515 575" width="16" height="16"><path d="M630 200L790 290L678 358L637 334L500 414V545L382 615V352Z M668 420H870V608L623 755L426 650L541 574L629 622L752 546V500H560V492Z" fill="#2600b0" fill-rule="evenodd"/></svg></span>
+      <span class="brand-name">Graphico AI Labs</span><span class="brand-tag">API</span>
+    </a>
+    <button class="menu" id="menu" aria-label="Sections" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="top-link" href="/app">Open studio</a>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side" aria-label="Sections">
+    <p class="side-h">Get started</p>
+    <a href="#intro">Introduction</a>
+    <a href="#auth">Your API key</a>
+    <a href="#credits">Credits &amp; prices</a>
+    <a href="#quickstart">Quick start</a>
+    <p class="side-h">Endpoints</p>
+    <a href="#models"><span class="m get">GET</span>Models</a>
+    <a href="#balance"><span class="m get">GET</span>Balance</a>
+    <a href="#quote"><span class="m post">POST</span>Price check</a>
+    <a href="#uploads"><span class="m post">POST</span>Upload a file</a>
+    <a href="#create"><span class="m post">POST</span>Create</a>
+    <a href="#get"><span class="m get">GET</span>Check status</a>
+    <a href="#list"><span class="m get">GET</span>List</a>
+    <p class="side-h">Reference</p>
+    <a href="#object">Generation object</a>
+    <a href="#errors">Errors</a>
+    <a href="#limits">Limits &amp; good practice</a>
+  </nav>
+
+  <main class="doc">
+    <section id="intro">
+      <p class="eyebrow">API documentation</p>
+      <h1>Build with Graphico AI Labs</h1>
+      <p class="lead">Add AI video, image and audio generation to your own platform. One API key, the same models and the same credit prices you see in the studio.</p>
+      <div class="cards">
+        <div class="card"><b>Base URL</b><code class="base"></code></div>
+        <div class="card"><b>Format</b><span>JSON in, JSON out</span></div>
+        <div class="card"><b>Flow</b><span>Create → check status → download</span></div>
+      </div>
+    </section>
+
+    <section id="auth">
+      <h2>Your API key</h2>
+      <p>Your key is given to you by our team. Send it with every request in the <code>Authorization</code> header:</p>
+      <pre data-lang="http"><code>Authorization: Bearer gai_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre>
+      <div class="note warn"><b>Keep your key secret.</b> Use it only from your server, never in a web page or mobile app where people can read it. If it leaks, ask us and we'll replace it straight away.</div>
+    </section>
+
+    <section id="credits">
+      <h2>Credits &amp; prices</h2>
+      <p>Your key is linked to your Graphico AI Labs account. Every generation uses <b>credits from that account</b>, at the same price shown in the studio. To add credits, buy a pack as usual.</p>
+      <ul class="ticks">
+        <li>The price is known before you start: use <a href="#quote">Price check</a>, or see the prices in <a href="#models">Models</a>.</li>
+        <li><b>Failed generations are free.</b> The credits come back to your account automatically.</li>
+        <li>Video models are priced per second, image models per image, audio models per generation (or per 1,000 characters for voice).</li>
+      </ul>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quick start</h2>
+      <p>Three steps: create a generation, check it until it's done, then download the file.</p>
+      <div class="tabs" data-tabs>
+        <div class="tab-bar"><button class="on" data-tab="curl">cURL</button><button data-tab="js">Node.js</button><button data-tab="py">Python</button></div>
+<pre data-tab-body="curl"><code># 1. Create a 10-second video
+curl -X POST {{BASE}}/generations \
+  -H "Authorization: Bearer $GRAPHICO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"studio","prompt":"A red fox running through fresh snow at sunrise, slow motion","duration":10,"ratio":"16:9"}'
+
+# 2. Check it (repeat every 10 seconds until status is "completed" or "failed")
+curl {{BASE}}/generations/GENERATION_ID \
+  -H "Authorization: Bearer $GRAPHICO_API_KEY"
+
+# 3. Download output_url when it's completed</code></pre>
+<pre data-tab-body="js" hidden><code>const API = "{{BASE}}";
+const headers = { Authorization: `Bearer ${process.env.GRAPHICO_API_KEY}`, "Content-Type": "application/json" };
+
+// 1. Create
+let gen = await fetch(`${API}/generations`, {
+  method: "POST", headers,
+  body: JSON.stringify({ model: "studio", prompt: "A red fox running through fresh snow at sunrise, slow motion", duration: 10, ratio: "16:9" }),
+}).then((r) => r.json());
+if (gen.error) throw new Error(gen.error);
+
+// 2. Check until it's done
+while (gen.status === "queued" || gen.status === "processing") {
+  await new Promise((r) => setTimeout(r, 10000));
+  gen = await fetch(`${API}/generations/${gen.id}`, { headers }).then((r) => r.json());
+}
+
+// 3. Use the file
+if (gen.status === "completed") console.log("Ready:", gen.output_url);
+else console.log("Failed (credits returned):", gen.error);</code></pre>
+<pre data-tab-body="py" hidden><code>import os, time, requests
+
+API = "{{BASE}}"
+headers = {"Authorization": f"Bearer {os.environ['GRAPHICO_API_KEY']}"}
+
+# 1. Create
+gen = requests.post(f"{API}/generations", headers=headers, json={
+    "model": "studio",
+    "prompt": "A red fox running through fresh snow at sunrise, slow motion",
+    "duration": 10, "ratio": "16:9",
+}).json()
+if "error" in gen: raise Exception(gen["error"])
+
+# 2. Check until it's done
+while gen["status"] in ("queued", "processing"):
+    time.sleep(10)
+    gen = requests.get(f"{API}/generations/{gen['id']}", headers=headers).json()
+
+# 3. Use the file
+print(gen["output_url"] if gen["status"] == "completed" else gen["error"])</code></pre>
+      </div>
+    </section>
+
+    <section id="models" class="ep">
+      <h2><span class="m get">GET</span><code>/models</code></h2>
+      <p>The models your key can use right now, with what each one accepts and its price in credits. The list can change, so read it from here instead of hard-coding it.</p>
+<pre><code>curl {{BASE}}/models -H "Authorization: Bearer $GRAPHICO_API_KEY"</code></pre>
+      <details open><summary>Example answer</summary>
+<pre><code>{
+  "models": [
+    {
+      "id": "studio",
+      "name": "Seedance 2.5",
+      "type": "video",
+      "description": "Best value, with sound",
+      "pricing": { "unit": "second", "qualities": [{ "id": "720p", "label": "720p", "credits": 1 }] },
+      "default_quality": "720p",
+      "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+      "default_ratio": "16:9",
+      "duration": { "min": 4, "max": 30, "default": 10 },
+      "prompt": { "min": 1, "max": 5000 },
+      "references": { "images": 20, "videos": 5, "audios": 5, "total": 20 }
+    }
+  ]
+}</code></pre></details>
+      <table class="fields"><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+        <tr><td><code>id</code></td><td>Send this as <code>model</code> when you create.</td></tr>
+        <tr><td><code>type</code></td><td><code>video</code>, <code>image</code> or <code>audio</code>.</td></tr>
+        <tr><td><code>pricing.unit</code></td><td><code>second</code> (video), <code>image</code>, <code>generation</code> or <code>1000_characters</code>. Each quality's <code>credits</code> is the price per unit.</td></tr>
+        <tr><td><code>pricing.long_video</code></td><td>If present: from <code>from_seconds</code> on, the price per second is multiplied by <code>times</code>.</td></tr>
+        <tr><td><code>pricing.per_reference_image</code></td><td>If present: extra credits for each reference image.</td></tr>
+        <tr><td><code>pricing.reference_video_seconds_billed</code></td><td>If present: the length of your reference videos is charged too, at the same rate per second.</td></tr>
+        <tr><td><code>duration</code></td><td>Allowed length in seconds, or <code>{ "fixed": n }</code> for one length only. <code>null</code> for images and audio.</td></tr>
+        <tr><td><code>references</code></td><td>How many reference images, videos and audio files the model takes. <code>image_required</code>: it needs at least one image.</td></tr>
+        <tr><td><code>transparent_background</code></td><td>If present: you can send <code>"background": "transparent"</code>.</td></tr>
+      </tbody></table>
+    </section>
+
+    <section id="balance" class="ep">
+      <h2><span class="m get">GET</span><code>/balance</code></h2>
+      <p>The credits left on your account.</p>
+<pre><code>curl {{BASE}}/balance -H "Authorization: Bearer $GRAPHICO_API_KEY"
+
+{ "credits_left": 1450, "credits_total": 2000, "credits_used": 550, "expires_at": null }</code></pre>
+    </section>
+
+    <section id="quote" class="ep">
+      <h2><span class="m post">POST</span><code>/quote</code></h2>
+      <p>The price of a generation before you make it. Nothing is started and no credits are used.</p>
+<pre><code>curl -X POST {{BASE}}/quote \
+  -H "Authorization: Bearer $GRAPHICO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model":"studio","quality":"720p","duration":15}'
+
+{ "model": "studio", "quality": "720p", "duration": 15, "credits": 15 }</code></pre>
+      <p class="small">Optional: <code>reference_images</code> (a number), <code>reference_video_seconds</code> (a list of lengths), <code>prompt</code> (for voice models priced by characters).</p>
+    </section>
+
+    <section id="uploads" class="ep">
+      <h2><span class="m post">POST</span><code>/uploads?kind=image</code></h2>
+      <p>Upload a reference file (an image to animate or edit, a video or an audio clip). Send the file's bytes as the body, with its type in <code>Content-Type</code>. Use the <code>url</code> you get back in <code>references</code> when you create. Uploaded files are kept for 24 hours.</p>
+<pre><code>curl -X POST "{{BASE}}/uploads?kind=image&amp;name=photo.jpg" \
+  -H "Authorization: Bearer $GRAPHICO_API_KEY" \
+  -H "Content-Type: image/jpeg" \
+  --data-binary @photo.jpg
+
+{ "url": "https://…/file.jpg", "kind": "image", "seconds": null, "expires_in_hours": 24 }</code></pre>
+      <table class="fields"><thead><tr><th>kind</th><th>Content-Type</th><th>Largest file</th></tr></thead><tbody>
+        <tr><td><code>image</code></td><td>image/jpeg, image/png, image/webp</td><td>50 MB</td></tr>
+        <tr><td><code>video</code></td><td>video/mp4, video/quicktime</td><td>50 MB</td></tr>
+        <tr><td><code>audio</code></td><td>audio/mpeg, audio/wav, audio/aac, audio/mp4</td><td>50 MB</td></tr>
+      </tbody></table>
+      <p class="small">Only files uploaded with your key can be used as references, so the price is always measured correctly.</p>
+    </section>
+
+    <section id="create" class="ep">
+      <h2><span class="m post">POST</span><code>/generations</code></h2>
+      <p>Start a video, image or audio generation. The credits are taken when it starts, and given back if it fails. You get the generation object straight away with <code>status: "queued"</code>.</p>
+      <table class="fields"><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+        <tr><td><code>model</code> <em>required</em></td><td>A model <code>id</code> from <a href="#models">/models</a>.</td></tr>
+        <tr><td><code>prompt</code> <em>required</em></td><td>What to make. Length limits are in <code>/models</code>.</td></tr>
+        <tr><td><code>quality</code></td><td>A quality <code>id</code> of the model. Default: the model's <code>default_quality</code>.</td></tr>
+        <tr><td><code>duration</code></td><td>Seconds (video only). Default: the model's default length.</td></tr>
+        <tr><td><code>ratio</code></td><td>For example <code>"16:9"</code>, <code>"9:16"</code>, <code>"1:1"</code>. Must be one of the model's <code>ratios</code>.</td></tr>
+        <tr><td><code>references</code></td><td><code>{ "images": [url], "videos": [url], "audios": [url] }</code> with urls from <a href="#uploads">/uploads</a>. In the prompt you can point to reference images as <code>@Image1</code>, <code>@Image2</code>… (in the order you sent them).</td></tr>
+        <tr><td><code>background</code></td><td><code>"transparent"</code> for models with <code>transparent_background</code>.</td></tr>
+        <tr><td><code>request_key</code></td><td>Your own unique id for this request (up to 80 characters). If the connection drops and you send it again with the same key, you get the same generation back and pay only once. Strongly recommended.</td></tr>
+        <tr><td><code>expected_credits</code></td><td>Optional safety check: if the price isn't exactly this number, nothing is started and you get an error.</td></tr>
+        <tr><td><code>previous_generation_id</code></td><td>Continue an earlier video (models with <code>can_continue</code> only).</td></tr>
+      </tbody></table>
+<pre><code>curl -X POST {{BASE}}/generations \
+  -H "Authorization: Bearer $GRAPHICO_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "model": "studio",
+    "prompt": "@Image1 comes to life: she turns to the camera and smiles",
+    "duration": 8,
+    "ratio": "9:16",
+    "references": { "images": ["https://…/file.jpg"] },
+    "request_key": "order-1042"
+  }'</code></pre>
+      <p>Answer: <code>201 Created</code> with the <a href="#object">generation object</a>. If the same <code>request_key</code> was used before, the earlier generation comes back with <code>200</code>.</p>
+    </section>
+
+    <section id="get" class="ep">
+      <h2><span class="m get">GET</span><code>/generations/{id}</code></h2>
+      <p>Check one generation. Ask every 5 to 15 seconds until <code>status</code> is <code>completed</code> or <code>failed</code>. <code>estimated_seconds</code> tells you roughly how long it usually takes.</p>
+<pre><code>curl {{BASE}}/generations/vid_8f2c1a9b7d3e4f60 -H "Authorization: Bearer $GRAPHICO_API_KEY"</code></pre>
+    </section>
+
+    <section id="list" class="ep">
+      <h2><span class="m get">GET</span><code>/generations</code></h2>
+      <p>Your latest generations made with this key, newest first. <code>?limit=</code> 1 to 100 (default 20). Add <code>&amp;all=1</code> to include ones made in the studio too.</p>
+<pre><code>curl "{{BASE}}/generations?limit=10" -H "Authorization: Bearer $GRAPHICO_API_KEY"
+
+{ "generations": [ { "id": "vid_…", "status": "completed", … } ] }</code></pre>
+    </section>
+
+    <section id="object">
+      <h2>The generation object</h2>
+<pre><code>{
+  "id": "vid_8f2c1a9b7d3e4f60",
+  "status": "completed",
+  "model": "studio",
+  "type": "video",
+  "prompt": "A red fox running through fresh snow at sunrise, slow motion",
+  "quality": "720p",
+  "ratio": "16:9",
+  "duration": 10,
+  "credits": 10,
+  "refunded": false,
+  "output_url": "https://…/file.mp4",
+  "expires_at": 1767225600000,
+  "expired": false,
+  "error": null,
+  "created_at": 1767221800000,
+  "completed_at": 1767222010000,
+  "estimated_seconds": 60
+}</code></pre>
+      <table class="fields"><thead><tr><th>status</th><th>Meaning</th></tr></thead><tbody>
+        <tr><td><code>queued</code></td><td>Accepted, waiting to start.</td></tr>
+        <tr><td><code>processing</code></td><td>Being made right now.</td></tr>
+        <tr><td><code>completed</code></td><td>Done. Download <code>output_url</code>.</td></tr>
+        <tr><td><code>failed</code></td><td>It couldn't be made. The credits were given back (<code>refunded: true</code>). You can try again.</td></tr>
+      </tbody></table>
+      <div class="note"><b>Download your files.</b> <code>output_url</code> works until <code>expires_at</code> (a time in milliseconds). Save the file on your own storage straight away; after that the link stops working.</div>
+    </section>
+
+    <section id="errors">
+      <h2>Errors</h2>
+      <p>Every error answers with a status code and a short message you can show or log:</p>
+<pre><code>{ "error": "Not enough credits: this needs 15, you have 4" }</code></pre>
+      <table class="fields"><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
+        <tr><td><code>400</code></td><td>Something in the request is wrong (unknown model, prompt too long, wrong price…). The message says what.</td></tr>
+        <tr><td><code>401</code></td><td>The API key is missing or wrong.</td></tr>
+        <tr><td><code>402</code></td><td>Not enough credits. Add credits to your account.</td></tr>
+        <tr><td><code>403</code></td><td>The key is paused, or the model is switched off right now.</td></tr>
+        <tr><td><code>404</code></td><td>That generation doesn't exist (or isn't yours).</td></tr>
+        <tr><td><code>410</code></td><td>The file has expired.</td></tr>
+        <tr><td><code>429</code></td><td>Too many requests. Wait a little and try again (see <code>Retry-After</code>).</td></tr>
+        <tr><td><code>502</code> / <code>503</code></td><td>Busy or couldn't start right now. No credits were used. Try again in a minute.</td></tr>
+      </tbody></table>
+    </section>
+
+    <section id="limits">
+      <h2>Limits &amp; good practice</h2>
+      <ul class="ticks">
+        <li>Up to <b>120 requests a minute</b> per key.</li>
+        <li>Send a <code>request_key</code> with every create, so a retry never pays twice.</li>
+        <li>Check the status every 5 to 15 seconds, not faster.</li>
+        <li>Save finished files to your own storage before <code>expires_at</code>.</li>
+        <li>Read <code>/models</code> now and then: new models are added over time.</li>
+      </ul>
+      <p class="help">Questions or need more credits? <a href="/?home#contact">Contact us</a>.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+// The base URL is this site's own address, so the examples are always right
+(function () {
+  var base = location.origin + "/api/v1";
+  document.querySelectorAll(".base").forEach(function (el) { el.textContent = base; });
+  document.querySelectorAll("pre code").forEach(function (el) { el.innerHTML = el.innerHTML.split("{{BASE}}").join(base); });
+  // copy buttons on every code block
+  document.querySelectorAll("pre").forEach(function (pre) {
+    var b = document.createElement("button"); b.className = "copy"; b.type = "button"; b.textContent = "Copy";
+    b.onclick = function () { navigator.clipboard && navigator.clipboard.writeText(pre.querySelector("code").innerText).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); }); };
+    pre.appendChild(b);
+  });
+  // code tabs
+  document.querySelectorAll("[data-tabs]").forEach(function (t) {
+    t.querySelectorAll("[data-tab]").forEach(function (btn) {
+      btn.onclick = function () {
+        t.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("on", x === btn); });
+        t.querySelectorAll("[data-tab-body]").forEach(function (p) { p.hidden = p.dataset.tabBody !== btn.dataset.tab; });
+      };
+    });
+  });
+  // the section you're reading is lit in the side list
+  var links = [].slice.call(document.querySelectorAll(".side a"));
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id); }); });
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  document.querySelectorAll(".doc section[id]").forEach(function (s) { io.observe(s); });
+  // phone: the side list opens from the menu button
+  var menu = document.getElementById("menu"), side = document.getElementById("side");
+  menu.onclick = function () { var o = side.classList.toggle("open"); menu.setAttribute("aria-expanded", o); };
+  side.onclick = function (e) { if (e.target.closest("a")) { side.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); } };
+})();
+</script>
+</body>
+</html>

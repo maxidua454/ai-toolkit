@@ -36,5 +36,6 @@ router.use(require("./settings"));
 router.use(require("./access"));
 router.use(require("./analytics"));
 router.use(require("./payments"));
+router.use(require("./apikeys"));
 
 module.exports = router;

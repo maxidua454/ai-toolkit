@@ -33,12 +33,15 @@ app.post("/api/t", (req, res) => { analytics.event(req, res, String(req.query.e 
 app.get(["/app/", "/index.html"], (req, res) => res.redirect(301, "/app"));
 app.get("/home.html", (req, res) => res.redirect(301, "/"));
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(robots));
+// API documentation for customers who connect their own platform (src/routes/api.js)
+app.get("/docs", (req, res) => res.set("Cache-Control", "no-cache").sendFile(require("path").join(PUBLIC, "docs.html")));
 app.get("/sitemap.xml", (req, res) => res.type("application/xml").send(sitemap));
 app.use(express.static(PUBLIC, {
   index: "index.html", // for /admin/ ("/" is the home page above)
   setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.set("Cache-Control", "no-cache"); },
 }));
 
+app.use("/api/v1", require("./routes/api")); // the public API (API key, not the sign-in cookie)
 app.use("/api", require("./routes/health"));
 app.use("/api", require("./routes/account"));
 app.use("/api", require("./routes/uploads"));
@@ -49,5 +52,13 @@ app.use("/api/admin", require("./routes/admin"));
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 app.get("/admin", (req, res) => res.redirect("/admin/"));
 app.use(home(404));
+// A request body that isn't valid JSON: say so in JSON (API users read this), not as a web page
+app.use((err, req, res, next) => {
+  if (!req.path.startsWith("/api/")) return next(err);
+  if (err.type === "entity.parse.failed") return res.status(400).json({ error: "The request body isn't valid JSON" });
+  if (err.type === "entity.too.large") return res.status(413).json({ error: "The request is too large" });
+  console.error("[api]", req.method, req.path, err.message);
+  res.status(500).json({ error: "Server error" });
+});
 
 module.exports = app;

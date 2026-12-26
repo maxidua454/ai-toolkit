@@ -15,6 +15,7 @@ import { renderModels } from "./pages/models.js";
 import { renderSettings } from "./pages/settings.js";
 import { renderAnalytics } from "./pages/analytics.js";
 import { renderPayments, pendingCount } from "./pages/payments.js";
+import { renderApiKeys } from "./pages/apikeys.js";
 import { closeDrawer, drawerFor, showVideo, showUser } from "./ui/drawer.js";
 
 const PAGES = {
@@ -29,6 +30,7 @@ const PAGES = {
   site: { title: "Website", sub: () => "Branding, content and interface labels", render: renderSite },
   home: { title: "Home page", sub: () => "Everything visitors see before they sign in", render: renderHome },
   payments: { title: "Payments", sub: () => "Payment screenshots to check, and the payment details customers see", render: renderPayments },
+  apikeys: { title: "API keys", sub: () => "Keys for customers who connect their own platform to yours", render: renderApiKeys },
   models: { title: "Models & pricing", sub: () => "Your models and every other BeatAPI model: names, prices, margins and what customers see", render: renderModels },
 };
 

@@ -57,11 +57,23 @@ router.delete("/videos/:id", requireUser, wrap(async (req, res) => {
 }));
 
 router.post("/videos", requireUser, wrap(async (req, res) => {
+  const { v, s, fresh } = await createGeneration(req.user, req.body || {});
+  if (fresh && v.status === "failed") {
+    const status = v.kie.failCode === "402" ? 503 : 502;
+    return res.status(status).json({ error: v.kie.failCode === "402" ? "The service is busy right now" : "Couldn't start the video", video: userView(v, s) });
+  }
+  res.json(userView(v, s));
+}));
+
+// Starts one generation for a customer: the studio page and the API (src/routes/api.js) both come here,
+// so the checks, the price and the credits are always the same. via = { apiKeyId } for the API.
+// Returns { v, s, fresh } (fresh = false when the same request key was sent before).
+async function createGeneration(user, b, via = null) {
   const s = await settings();
   if (s.paused) throw httpErr(503, "Generation is paused");
-  if (req.user.status === "blocked") throw httpErr(403, "Account blocked");
+  if (user.status === "blocked") throw httpErr(403, "Account blocked");
   if (!kie.configured()) throw httpErr(503, "Video service is not configured");
-  const b = req.body || {};
+  const req = { user }; // the checks below were written for the page's request
   const period = await store.getPeriod(req.user.id);
   if (!period) throw httpErr(402, "You have no credits yet. Pick a pack to start creating");
   const M = MODELS[Object.hasOwn(MODELS, String(b.model)) ? b.model : "studio"];
@@ -101,7 +113,10 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   const key = String(b.requestKey || "").slice(0, 80);
   const id = key ? "vid_" + crypto.createHash("sha256").update(req.user.id + ":" + key).digest("hex").slice(0, 16) : uid("vid");
   const existing = key ? await store.getVideo(id) : null;
-  if (existing) return res.json(userView(existing, s));
+  if (existing) {
+    if (existing.userId !== req.user.id) throw httpErr(409, "This request key was already used");
+    return { v: existing, s, fresh: false };
+  }
   // Every reference must be a file this customer uploaded: its real length was measured by
   // our server, so the price is always right.
   const info = await store.getUploads([...images, ...videos, ...audios]);
@@ -133,6 +148,7 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
     typicalSeconds: typicalSeconds(M.id, duration),
     kie: { state: null, creditsConsumed: null, costTime: null, failCode: null, failMsg: null },
     timestamps: { requestedAt: t, submittedAt: null, startedAt: null, completedAt: null, failedAt: null },
+    ...(via?.apiKeyId ? { via: "api", apiKeyId: via.apiKeyId } : {}),
   };
   await store.saveVideo(v, { isNew: true });
   // Reserve the credits, then look again: if two requests arrived together and there isn't
@@ -148,12 +164,8 @@ router.post("/videos", requireUser, wrap(async (req, res) => {
   await submitAttempt(v);
   wakeTracker();
   await changeUser(req.user.id, (u) => { u.lastVideoAt = t; });
-  if (v.status === "failed") {
-    const status = v.kie.failCode === "402" ? 503 : 502;
-    return res.status(status).json({ error: v.kie.failCode === "402" ? "The service is busy right now" : "Couldn't start the video", video: userView(v, s) });
-  }
-  res.json(userView(v, s));
-}));
+  return { v, s, fresh: true };
+}
 
 // Live updates for one video (SSE)
 router.get("/videos/:id/stream", requireUser, wrap(async (req, res) => {
@@ -208,3 +220,5 @@ async function streamFile(req, res, link, name) {
 }
 
 module.exports = router;
+// shared with the API (src/routes/api.js)
+Object.assign(module.exports, { createGeneration, readyFile, streamFile });

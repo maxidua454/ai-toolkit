@@ -13,7 +13,7 @@ function videoTable(list, compactView = false) {
       const u = state.data.users.find((x) => x.id === v.userId) || { id: v.userId, name: removedName(v.userId), email: "" };
       return `<tr class="clickable" data-video="${esc(v.id)}">
         <td class="when">${esc(fmtDate(t.requestedAt))}<small>${esc(fmtTime(t.requestedAt))}</small></td>
-        <td>${userCell(u)}</td>
+        <td>${userCell(u)}${v.via === "api" ? ` <span class="pill ok" title="Made through the API">API</span>` : ""}</td>
         <td class="prompt-cell" title="${esc(v.prompt)}">${esc(v.prompt)}</td>
         <td class="mono">${esc(settingsText(v))}</td>
         <td>${statusBadge(v)}</td>
