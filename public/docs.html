@@ -309,7 +309,8 @@ print(gen["output_url"] if gen["status"] == "completed" else gen["error"])</code
 <script>
 // The base URL is this site's own address, so the examples are always right
 (function () {
-  var base = location.origin + "/api/v1";
+  // the Render address also works, but customers always get the real one
+  var base = (/onrender\.com$/.test(location.hostname) ? "https://graphicoailabs.com" : location.origin) + "/api/v1";
   document.querySelectorAll(".base").forEach(function (el) { el.textContent = base; });
   document.querySelectorAll("pre code").forEach(function (el) { el.innerHTML = el.innerHTML.split("{{BASE}}").join(base); });
   // copy buttons on every code block

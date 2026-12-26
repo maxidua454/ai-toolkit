@@ -88,3 +88,19 @@ html[data-auth="out"] .menu-btn { display: none; }
 /* menus above the composer are fully solid: nothing behind shows through */
 .popover { background: #18181d; isolation: isolate; }
 .model-sec { background: #18181d; }
+
+/* API usage panel (customers with an API key) */
+.api-left { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); }
+.api-left span { color: var(--muted); font-size: 13px; }
+.api-left b { flex: 1; font: 700 20px var(--mono); }
+.api-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.api-stat { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); min-width: 0; }
+.api-stat span { display: block; font-size: 12px; color: var(--muted); }
+.api-stat b { display: block; font: 700 18px var(--mono); margin: 2px 0; }
+.api-stat small { color: var(--muted); font-size: 11.5px; }
+.api-key code { font-family: var(--mono); font-size: 12px; }
+.api-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.api-pill.ok { color: #53c556; background: rgba(83,197,86,.12); }
+.api-pill.bad { color: #f87171; background: rgba(248,113,113,.12); }
+.api-pill.wait { color: var(--warn, #f5b84a); background: rgba(245,184,74,.12); }
+.api-id { font-family: var(--mono); font-size: 11px; color: var(--muted); }

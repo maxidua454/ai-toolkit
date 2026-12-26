@@ -88,6 +88,14 @@ const LEAK = /beatapi|kie\.ai|kie_|muse|redpanda|creditsConsumed|taskId|apiKeyId
   ok("admin: the key shows requests and when it was last used", k2.calls > 5 && k2.lastUsedAt > 0, k2);
   ok("the customer sees it in their studio too", (await req("c", "GET", "/api/videos")).d.videos.some((x) => x.id === g.id));
 
+  // ── the customer's own API usage page (signed in to the site with the same account)
+  ok("the customer's account says they have API access; others don't", (await req("c", "GET", "/api/me")).d.hasApiKey === true && (await req("nobody2", "GET", "/api/me")).s === 401);
+  r = await req("c", "GET", "/api/me/api");
+  ok("API usage: their key (end only), requests, the generation and credits used", r.s === 200 && r.d.keys.length === 1 && r.d.keys[0].shown.endsWith(key.slice(-4)) && r.d.keys[0].requests > 5 && r.d.all.generations === 1 && r.d.all.credits === 10 && r.d.recent[0].id === g.id && r.d.recent[0].model === "Seedance 2.5" && r.d.creditsLeft === 90, r.d);
+  ok("API usage never carries the full key, costs or provider details", !JSON.stringify(r.d).includes(key) && !LEAK.test(JSON.stringify(r.d)), JSON.stringify(r.d).match(LEAK));
+  ok("another customer sees only their own key, with nothing made", (await req("o", "GET", "/api/me/api")).d.all.generations === 0 && (await req("o", "GET", "/api/me/api")).d.keys.length === 1);
+  ok("API usage needs a signed-in customer", (await req("nobody2", "GET", "/api/me/api")).s === 401);
+
   // ── uploads through the API
   const PNG = fs.readFileSync(D + "public/og.png");
   r = await api(key, "POST", "/uploads?kind=image&name=a.png", PNG, { "Content-Type": "image/png" });

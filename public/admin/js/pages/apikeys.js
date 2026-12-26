@@ -4,6 +4,7 @@ import { $, esc, n0, fmtDT, ago } from "../core/format.js";
 import { state } from "../core/state.js";
 
 const userOf = (id) => state.data.users.find((u) => u.id === id);
+const SITE = () => (/onrender\.com$/.test(location.hostname) ? "https://graphicoailabs.com" : location.origin); // the address customers get
 let justMade = null; // { key, id }: the full key, shown once right after creating it
 
 function renderApiKeys() {
@@ -13,7 +14,7 @@ function renderApiKeys() {
       <h3>Copy this key now</h3>
       <p class="dim">It is shown only this once. Send it to the customer privately (for example on WhatsApp). If it's lost, delete it and make a new one.</p>
       <div class="key-box"><code id="newKey">${esc(justMade.key)}</code><button type="button" class="btn sm primary" data-copy="${esc(justMade.key)}">Copy</button></div>
-      <p class="dim">Also send the docs link: <a href="/docs" target="_blank" rel="noopener">${esc(location.origin)}/docs</a></p>
+      <p class="dim">Also send the docs link: <a href="${esc(SITE())}/docs" target="_blank" rel="noopener">${esc(SITE())}/docs</a></p>
       <button type="button" class="btn sm ghost" id="keyDone">I've copied it</button></section>` : "";
   const rows = keys.map((k) => {
     const u = userOf(k.userId), list = gens(k.id), credits = list.filter((v) => v.status === "completed").reduce((s, v) => s + (v.credits || 0), 0);
@@ -39,7 +40,7 @@ function renderApiKeys() {
         <input class="field" id="keyName" maxlength="80" placeholder="Name, e.g. their platform's name" aria-label="Key name">
         <button type="button" class="btn primary" id="keyCreate">Make key</button>
       </div>
-      <p class="dim">No account yet? Add the customer on the Users page first. Docs for developers: <a href="/docs" target="_blank" rel="noopener">${esc(location.origin)}/docs</a></p>
+      <p class="dim">No account yet? Add the customer on the Users page first. Docs for developers: <a href="${esc(SITE())}/docs" target="_blank" rel="noopener">${esc(SITE())}/docs</a></p>
     </section>
     ${keys.length ? `<div class="table-wrap"><table class="tbl key-tbl"><thead><tr><th>Key</th><th>Customer</th><th>Status</th><th>Made</th><th>Last used</th><th class="num">Requests</th><th class="num">Generations</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="panel empty-panel">No API keys yet.</div>`}`;

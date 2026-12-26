@@ -20,6 +20,7 @@ const ICO = {
   out: I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
   close: I('<path d="M6 6l12 12M18 6 6 18"/>', 16),
   menu: I('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  api: I('<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>'),
 };
 
 // ── the menu itself ──
@@ -35,6 +36,7 @@ nav.innerHTML = `<div class="side-backdrop" data-nav-close></div>
       <button type="button" data-go="gallery">${ICO.gallery}<span>My generations</span></button>
       <button type="button" data-go="history">${ICO.history}<span>Credit history</span></button>
       <button type="button" data-go="purchases">${ICO.receipt}<span>Purchases</span></button>
+      <button type="button" data-go="api" data-api-only hidden>${ICO.api}<span>API usage</span></button>
       <button type="button" data-go="settings">${ICO.settings}<span>Settings</span></button>
     </nav>
     <div class="side-foot">
@@ -55,7 +57,11 @@ function fillNav() {
   $("#navName").textContent = me.name || "";
   $("#navEmail").textContent = me.email || "";
   $("#navCredits").textContent = state.me ? fmtN(creditsLeft()) : "—";
+  syncApi();
 }
+// "API usage" shows only for a customer with an API key
+function syncApi() { document.querySelectorAll("[data-api-only]").forEach((el) => { el.hidden = !state.me?.hasApiKey; }); }
+document.addEventListener("click", syncApi, true); // before the account menu opens
 function openNav() { fillNav(); nav.hidden = false; document.body.classList.add("hist-open"); requestAnimationFrame(() => nav.classList.add("is-open")); setTimeout(() => nav.querySelector(".side-links button")?.focus({ preventScroll: true }), 80); }
 function closeNav() { nav.classList.remove("is-open"); document.body.classList.remove("hist-open"); setTimeout(() => { nav.hidden = true; }, 200); }
 btn.addEventListener("click", openNav);
@@ -68,6 +74,7 @@ nav.addEventListener("click", (e) => {
   else if (go === "history") openHistory();
   else if (go === "purchases") openPanel("purchases");
   else if (go === "settings") openPanel("settings");
+  else if (go === "api") openPanel("api");
   else if (go === "signout") fetch(`${C.apiBase}/logout`, { method: "POST", credentials: "include" }).catch(() => {}).finally(() => location.reload());
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!nav.hidden) closeNav(); if (!panel.hidden) closePanel(); } });
@@ -75,6 +82,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!nav
 // the same choices in the account menu (the round button at the top right)
 $("#signOut").insertAdjacentHTML("beforebegin", `<button class="account-item" type="button" data-acc="settings">${ICO.settings.replace(/18/g, "15")}Settings</button>
   <button class="account-item" type="button" data-acc="purchases">${ICO.receipt.replace(/18/g, "15")}Purchases</button>
+  <button class="account-item" type="button" data-acc="api" data-api-only hidden>${ICO.api.replace(/18/g, "15")}API usage</button>
   <a class="account-item" href="/?home#pricing">${ICO.coins.replace(/18/g, "15")}Buy credits</a>`);
 $("#accountMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-acc]"); if (!b) return; $("#accountMenu").hidden = true; openPanel(b.dataset.acc); });
 
@@ -91,7 +99,7 @@ document.body.appendChild(panel);
 panel.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closePanel(); });
 function openPanel(which) {
   panel.hidden = false; document.body.classList.add("hist-open"); requestAnimationFrame(() => panel.classList.add("is-open"));
-  if (which === "settings") showSettings(); else showPurchases();
+  if (which === "settings") showSettings(); else if (which === "api") showApi(); else showPurchases();
 }
 function closePanel() { panel.classList.remove("is-open"); document.body.classList.remove("hist-open"); setTimeout(() => { panel.hidden = true; }, 220); }
 
@@ -164,6 +172,31 @@ async function showPurchases() {
       : `<div class="hist-empty">No purchases yet. When you buy a pack, it shows here.</div>`)
       + `<div class="set-row" style="margin-top:14px"><a class="set-btn" href="/?home#pricing">Buy credits</a></div>`;
   } catch { $("#sheetBody").innerHTML = `<div class="hist-empty">Couldn't load your purchases. Please try again.</div>`; }
+}
+
+// API usage: for a customer whose platform is connected with an API key (keys are made by us, in admin)
+const docsUrl = () => (/onrender\.com$/.test(location.hostname) ? "https://graphicoailabs.com" : location.origin) + "/docs";
+async function showApi() {
+  $("#sheetTitle").textContent = "API usage"; $("#sheetSub").textContent = "What your platform made through the API";
+  $("#sheetBody").innerHTML = `<div class="hist-empty">Loading…</div>`;
+  try {
+    const d = await sendJSON("GET", "/me/api");
+    const when = (ms) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const ST = { completed: ["ok", "Done"], failed: ["bad", "Failed · free"], processing: ["wait", "Making"] };
+    const box = (label, x) => `<div class="api-stat"><span>${label}</span><b>${fmtN(x.credits)}</b><small>credits · ${fmtN(x.generations)} made${x.failed ? ` · ${fmtN(x.failed)} failed` : ""}</small></div>`;
+    $("#sheetBody").innerHTML = `
+      <div class="api-left"><span>Credits left</span><b>${fmtN(d.creditsLeft)}</b><a class="set-btn ghost" href="/?home#pricing">Buy credits</a></div>
+      <div class="api-stats">${box("Today", d.today)}${box("Last 7 days", d.week)}${box("Last 30 days", d.month)}${box("All time", d.all)}</div>
+      <h4 class="buy-h">Your API keys</h4>
+      ${d.keys.map((k) => `<div class="hist-row api-key"><div class="hist-main"><div class="hist-top"><b>${esc(k.name)}</b><span class="api-pill ${k.status === "active" ? "ok" : "wait"}">${k.status === "active" ? "Working" : "Paused"}</span></div>
+        <div class="hist-time"><code>${esc(k.shown)}</code> · ${fmtN(k.requests)} requests · ${k.lastUsedAt ? "last used " + esc(when(k.lastUsedAt)) : "not used yet"}</div></div></div>`).join("")}
+      <p class="set-note">For your safety we show only the end of each key. Lost a key or need a new one? Contact us${site.contact ? `: ${esc(site.contact)}` : ""}.</p>
+      <h4 class="buy-h">Latest generations</h4>
+      ${d.recent.length ? d.recent.map((v) => { const [c, w] = ST[v.status] || ST.processing; return `<div class="hist-row"><div class="hist-main"><div class="hist-top"><b>${esc(v.model)}${v.duration ? ` · ${v.duration}s` : ""}</b><span class="hist-amt ${v.credits ? "minus" : "zero"}">${v.credits ? "−" + fmtN(v.credits) : "0"}</span></div>
+        <div class="hist-time">${esc(when(v.at))} · <span class="api-pill ${c}">${w}</span>${v.keyName && d.keys.length > 1 ? ` · ${esc(v.keyName)}` : ""} · <span class="api-id">${esc(v.id)}</span></div></div></div>`; }).join("")
+        : `<div class="hist-empty">Nothing made through the API yet.</div>`}
+      <div class="set-row" style="margin-top:14px"><a class="set-btn" href="${docsUrl()}" target="_blank" rel="noopener">API documentation</a></div>`;
+  } catch { $("#sheetBody").innerHTML = `<div class="hist-empty">Couldn't load your API usage. Please try again.</div>`; }
 }
 
 export { fillNav };
