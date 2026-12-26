@@ -14,6 +14,7 @@ import { renderHome } from "./pages/home.js";
 import { renderModels } from "./pages/models.js";
 import { renderSettings } from "./pages/settings.js";
 import { renderAnalytics } from "./pages/analytics.js";
+import { renderPayments, pendingCount } from "./pages/payments.js";
 import { closeDrawer, drawerFor, showVideo, showUser } from "./ui/drawer.js";
 
 const PAGES = {
@@ -27,6 +28,7 @@ const PAGES = {
   settings: { title: "Settings", sub: () => "Generation, package, alerts and security", render: renderSettings },
   site: { title: "Website", sub: () => "Branding, content and interface labels", render: renderSite },
   home: { title: "Home page", sub: () => "Everything visitors see before they sign in", render: renderHome },
+  payments: { title: "Payments", sub: () => "Payment screenshots to check, and the payment details customers see", render: renderPayments },
   models: { title: "Models & pricing", sub: () => "Your models and every other BeatAPI model: names, prices, margins and what customers see", render: renderModels },
 };
 
@@ -43,6 +45,7 @@ function setActions() {
 function sidebarStatus() {
   const d = state.data, s = stats();
   $("#navActive").textContent = s.inProgress ? s.inProgress : "";
+  const pend = pendingCount(); $("#navPay").textContent = pend || "";
   $("#navCreditAlert").hidden = !(d.kie.balance < d.settings.lowBalanceAlert);
   $("#navPlanAlert").hidden = getPlan(d).status === "ok";
   $("#sideStatus").innerHTML = `<b>BeatAPI</b> · ${n0(d.kie.balance)} credits<br>${d.settings.paused ? `<span style="color:var(--warn)">Generation paused</span>` : "Generation on"}`;

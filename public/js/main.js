@@ -9,6 +9,7 @@ import { setModel, setDuration, loadChoices } from "./features/options.js";
 import { refreshMe, showAuth } from "./features/account.js";
 import "./features/history.js";
 import "./features/menu.js";
+import { openPicked } from "./features/checkout.js";
 
 // If a hidden file link can't load (the media service's daily limit, an outage), ask our server for it instead.
 document.addEventListener("error", (e) => {
@@ -50,7 +51,7 @@ async function loadAll() {
   }
   renderGallery();
   state.videos.filter(isActive).forEach(track);
-  refreshMe(); listen();
+  refreshMe().then(openPicked); listen(); // a pack picked on the home page opens the checkout
 }
 
 // The server says "changed" the moment the owner saves something in admin.

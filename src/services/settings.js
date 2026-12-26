@@ -16,6 +16,7 @@ function complete(saved) {
   // retail customers have no admin to ask: older saved wording is swapped for the new one
   if (s.site?.noCreditsText === "No credits left. Ask your admin to add more.") s.site.noCreditsText = "No credits left. Pick a pack to keep creating.";
   s.site = fullSite(s.site); s.catalog = fullCatalog(s.catalog); s.home = fullHome(s.home);
+  s.payments = require("./payments").full(s.payments);
   return s;
 }
 let settingsCache = null; // read often, changes rarely: keeps database requests low

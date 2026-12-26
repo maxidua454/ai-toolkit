@@ -7,6 +7,7 @@ import { state, els } from "../core/state.js";
 import { site } from "../core/site.js";
 import { openHistory } from "./history.js";
 import { setFilter } from "./gallery.js";
+import { ordersHTML } from "./checkout.js";
 
 const I = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICO = {
@@ -105,6 +106,7 @@ function showSettings() {
       <label class="set-f"><span>Name</span><input id="setNameIn" maxlength="80" autocomplete="name" value="${esc(me.name || "")}"></label>
       <label class="set-f"><span>Email</span><input value="${esc(me.email || "")}" disabled></label>
       <p class="set-note">To change your email${site.contact ? `, contact us: ${esc(site.contact)}` : ", contact us"}.</p>
+      <label class="set-f"><span>WhatsApp number</span><input id="setWa" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="+94 77 123 4567" value="${esc(me.whatsapp || "")}"></label>
       <div class="set-row"><span class="set-msg" id="setNameMsg" role="status"></span><button class="set-btn" type="submit">Save</button></div>
     </form>
     <form class="set-card" id="setPass" novalidate>
@@ -128,6 +130,8 @@ function showSettings() {
     if (!name) { msg.textContent = "Enter your name"; msg.className = "set-msg err"; return; }
     try {
       await sendJSON("PUT", "/me", { name });
+      const wa = $("#setWa").value.trim();
+      if (wa !== (me.whatsapp || "")) { const r = await sendJSON("PUT", "/me/whatsapp", { whatsapp: wa }); state.me.whatsapp = r.whatsapp; }
       state.me.name = name; $("#accName").textContent = name; $("#avatarInitial").textContent = name.charAt(0).toUpperCase();
       msg.textContent = "Saved"; msg.className = "set-msg ok";
     } catch (err) { msg.textContent = err.message || "Couldn't save"; msg.className = "set-msg err"; }
@@ -150,9 +154,10 @@ async function showPurchases() {
   $("#sheetTitle").textContent = "Purchases"; $("#sheetSub").textContent = "Credits you bought, newest first";
   $("#sheetBody").innerHTML = `<div class="hist-empty">Loading…</div>`;
   try {
-    const { items } = await sendJSON("GET", "/purchases");
+    const [{ items }, pays] = await Promise.all([sendJSON("GET", "/purchases"), sendJSON("GET", "/pay/orders").catch(() => ({ items: [] }))]);
     const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-    $("#sheetBody").innerHTML = (items.length ? items.map((x) => `<div class="hist-row buy-row">
+    // payments sent for review first, then the credits added
+    $("#sheetBody").innerHTML = (pays.items.length ? `<div class="pay-mine"><h4>Payments sent for review</h4>${ordersHTML(pays.items)}</div><h4 class="buy-h">Credits added</h4>` : "") + (items.length ? items.map((x) => `<div class="hist-row buy-row">
         <span class="hist-ico">${ICO.coins.replace(/18/g, "16")}</span>
         <div class="hist-main"><div class="hist-top"><b>${fmtN(x.credits)} credits</b><span class="hist-amt plus">${x.paid ? "$" + x.paid.toFixed(2) : "Free"}</span></div>
         <div class="hist-time">${esc(day(x.at))}</div></div></div>`).join("")

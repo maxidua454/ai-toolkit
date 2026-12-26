@@ -10,6 +10,7 @@ import { modelsForm, readModels, updateMargin } from "./pages/models.js";
 import { closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog } from "./ui/dialogs.js";
 import { rerender } from "./router.js";
 import { reloadAnalytics } from "./pages/analytics.js";
+import { readPayments } from "./pages/payments.js";
 
 async function save(changes, done) {
   try { state.data = await state.api.saveSettings(changes); } catch (err) { return toast(err.message, "err"); }
@@ -24,7 +25,12 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "vSearch") { state.vf.q = e.target.value; updateVideoTable(); }
   if (e.target.id === "uSearch") { state.uf.q = e.target.value; $("#uTable").innerHTML = usersTable(filteredUsers()); }
 });
-document.addEventListener("change", (e) => {
+document.addEventListener("change", async (e) => {
+  if (e.target.id === "qrFile" && e.target.files[0]) { // the UPI QR picture is saved at once
+    if ($(".save-bar.is-dirty")) { e.target.value = ""; return toast("Save your other changes first, then add the QR picture", "warn"); }
+    try { state.data = await state.api.uploadQr(e.target.files[0]); toast("QR code saved: customers see it now", "ok"); rerender(); } catch (err) { toast(err.message, "err"); }
+    return;
+  }
   if (e.target.id === "vStatus") { state.vf.status = e.target.value; updateVideoTable(); }
   if (e.target.id === "vUser") { state.vf.user = e.target.value; updateVideoTable(); }
 });
@@ -36,6 +42,17 @@ document.addEventListener("click", async (e) => {
     if (which === "ustatus") { state.uf.status = v; $$("button", seg.parentElement).forEach((b) => b.classList.toggle("is-on", b === seg)); $("#uTable").innerHTML = usersTable(filteredUsers()); }
     if (which === "atype") { state.af.type = v; rerender(); }
     if (which === "anrange") { state.an.days = Number(v); state.an.error = null; rerender(); }
+    return;
+  }
+  // Payments: approve / reject / back to waiting, and open the customer to add their credits
+  const rv = e.target.closest("[data-review]");
+  if (rv) {
+    const id = rv.closest("[data-order]").dataset.order, status = rv.dataset.review;
+    let note = "";
+    if (status === "rejected") { note = prompt("Why is it rejected? The customer sees this.", "We couldn't find this payment. Please check and send it again."); if (note == null) return; if (!note.trim()) return toast("Write a short reason", "warn"); }
+    rv.disabled = true;
+    try { state.data = await state.api.reviewOrder(id, status, note); toast(status === "approved" ? "Approved. Now add the credits on the customer's page" : status === "rejected" ? "Rejected: the customer sees the reason" : "Back to waiting", "ok"); rerender(); }
+    catch (err) { toast(err.message, "err"); rv.disabled = false; }
     return;
   }
   const wk = e.target.closest("[data-week]"); if (wk) { e.stopPropagation(); return weekDialog(wk.dataset.week); }
@@ -94,6 +111,8 @@ document.addEventListener("click", async (e) => {
   if (id === "homeOriginal") { $("#page").innerHTML = homeForm(state.data.defaults.home); dirty(); toast("Defaults loaded. Save to apply"); }
   if (id === "saveHome") save({ home: readHome() }, "Home page published");
   if (id === "saveModels") save(readModels(), "Changes published");
+  if (id === "savePayments") save(readPayments(), "Payment details saved");
+  if (id === "qrRemove") { if (!confirm("Remove the UPI QR code? Customers won't see it any more.")) return; try { state.data = await state.api.removeQr(); toast("QR code removed", "ok"); rerender(); } catch (err) { toast(err.message, "err"); } }
   if (id === "refreshPrices") {
     if ($(".save-bar.is-dirty")) return toast("Save or reset your changes first, then refresh the prices", "warn");
     e.target.closest("button").disabled = true;

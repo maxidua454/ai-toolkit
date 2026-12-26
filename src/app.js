@@ -19,6 +19,8 @@ const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
+// a payment order carries a screenshot of the payment: a larger limit for that one request
+app.use("/api/pay/orders", express.json({ limit: "4mb" }));
 app.use(express.json({ limit: "200kb" }));
 app.use((req, res, next) => { res.set("X-Content-Type-Options", "nosniff"); res.set("Referrer-Policy", "same-origin"); next(); });
 app.get("/", (req, res, next) => {
@@ -41,6 +43,7 @@ app.use("/api", require("./routes/health"));
 app.use("/api", require("./routes/account"));
 app.use("/api", require("./routes/uploads"));
 app.use("/api", require("./routes/videos"));
+app.use("/api", require("./routes/payments"));
 app.use("/api/admin", require("./routes/admin"));
 
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));

@@ -46,6 +46,14 @@ const httpApi = {
   analytics(days, tz) { return getRetry(`/admin/analytics?days=${days}&tz=${tz}`); },
   profile(id) { return getRetry(`/admin/users/${encodeURIComponent(id)}/profile`); },
   refreshBalance() { return this.call("POST", "/credits/refresh"); },
+  reviewOrder(id, status, note) { return this.call("POST", `/orders/${encodeURIComponent(id)}/review`, { status, note }); },
+  async uploadQr(file) {
+    const r = await fetch(`${C.apiBase}/admin/payments/qr`, { method: "POST", credentials: "include", headers: { "Content-Type": file.type }, body: file });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    return d;
+  },
+  removeQr() { return this.call("DELETE", "/payments/qr"); },
 };
 
 export { httpApi };

@@ -148,8 +148,8 @@ function renderNoCredit() {
   const p = pickedPack(), none = me.creditsState === "none";
   el.innerHTML = `<div class="nc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div>
     <div class="nc-text"><b>${none ? "You're in! Add credits to start creating" : "You've used all your credits"}</b>
-    <span>${p ? `You picked <b>${esc(p.name)} · ${esc(p.price)}</b> (${credits(p)} credits). ` : ""}Online checkout is coming soon.${state.me.site?.contact ? " Contact us to get your credits now." : ""}</span></div>
-    <a class="nc-btn" href="/?home#pricing">${p ? "Change pack" : "See packs"}</a>`;
+    <span>${p ? `You picked <b>${esc(p.name)} · ${esc(p.price)}</b> (${credits(p)} credits). ` : ""}Pay by bank transfer or UPI and send us a screenshot: we add your credits after checking it.</span></div>
+    <a class="nc-btn" href="/?home#pricing">Buy credits</a>`;
   el.hidden = false;
 }
 $("#avatar").addEventListener("click", (e) => {

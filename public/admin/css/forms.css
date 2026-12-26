@@ -89,3 +89,49 @@ details[open] > .xmodel-sum::before { transform: rotate(45deg); }
 .ord-home.off .slash { display: inline; }
 .ord-home:hover { border-color: var(--accent); }
 .ord-row.is-hid .ord-name { color: var(--faint); }
+
+/* Payments: orders with their screenshot, and the payment details */
+.pay-tabs { margin-bottom: 14px; display: inline-flex; }
+.pay-tabs .nav-count { margin-left: 6px; }
+.pay-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pay-tools .seg small { margin-left: 4px; opacity: .6; font-family: var(--mono); }
+.pay-tools #paySearch { flex: 1; min-width: 220px; max-width: 380px; }
+.order-list { display: grid; gap: 12px; }
+.order-card { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.order-card.st-pending { border-color: rgba(251,191,36,.35); box-shadow: 0 0 0 1px rgba(251,191,36,.08) inset; }
+.order-proof { position: relative; display: block; height: 220px; border-radius: 12px; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); }
+.order-proof img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.order-proof span { position: absolute; inset: auto 0 0; padding: 6px; font-size: 11.5px; text-align: center; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); opacity: 0; transition: opacity .2s; }
+.order-proof:hover span { opacity: 1; }
+.order-main { min-width: 0; display: grid; gap: 10px; align-content: start; }
+.order-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.order-amt { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.order-plan { font-size: 13px; color: var(--muted); }
+.pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.pill.warn { color: var(--warn); background: rgba(251,191,36,.12); }
+.pill.ok { color: var(--success); background: rgba(83,197,86,.12); }
+.pill.bad { color: var(--danger); background: rgba(248,113,113,.12); }
+.order-facts { display: grid; grid-template-columns: 90px 1fr; gap: 5px 12px; margin: 0; font-size: 13px; }
+.order-facts dt { color: var(--muted); font-size: 12px; padding-top: 1px; }
+.order-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.order-facts a { color: var(--accent); }
+.order-facts .mono { font-family: var(--mono); font-size: 12px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.order-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.order-hint { font-size: 12px; color: var(--muted); }
+.btn.danger-ghost { color: var(--danger); border-color: rgba(248,113,113,.35); }
+.btn.danger-ghost:hover { background: rgba(248,113,113,.1); }
+.empty-panel { text-align: center; color: var(--muted); padding: 36px 20px; font-size: 13.5px; }
+.qr-row { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.qr-box { width: 120px; height: 120px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 1px dashed var(--line-2); background: var(--bg-2); overflow: hidden; font-size: 12px; text-align: center; }
+.qr-box img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.qr-side { display: grid; gap: 6px; } .qr-side small { color: var(--muted); font-size: 12px; max-width: 420px; }
+.qr-btns { display: flex; gap: 8px; } .qr-btns label { cursor: pointer; }
+.small-p { font-size: 12.5px; margin: -4px 0 12px; }
+.num-in { width: 120px; text-align: right; font-family: var(--mono); }
+@media (max-width: 720px) { .order-card { grid-template-columns: 1fr; } .order-proof { height: 260px; } }
+.cc { display: inline-grid; place-items: center; min-width: 26px; height: 18px; padding: 0 5px; margin-right: 8px; border-radius: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; vertical-align: 1px; }
+.cc.lk { background: linear-gradient(90deg, #00534e 0 22%, #eb7400 22% 40%, #8d153a 40%); color: #ffbe29; }
+.cc.in { background: linear-gradient(180deg, #ff9933 0 33%, #fff 33% 66%, #138808 66%); color: #000080; }
+.cc.ww { background: var(--surface-3); color: var(--muted); }
+.pay-tabs button { display: inline-flex; align-items: center; white-space: nowrap; }

@@ -51,7 +51,7 @@ router.post("/logout",(req, res) => { setCookie(res, req, "studio_user", "", 0);
 router.get("/me", requireUser, wrap(async (req, res) => {
   const [s, c] = await Promise.all([settings(), creditState(req.user.id)]);
   res.json({
-    name: req.user.name, email: req.user.email, paused: s.paused, keepMinutes: s.keepMinutes,
+    name: req.user.name, email: req.user.email, whatsapp: req.user.whatsapp || "", paused: s.paused, keepMinutes: s.keepMinutes,
     creditsLeft: c?.left || 0, creditsState: !c ? "none" : c.expired ? "ended" : "active", // no end time: customers don't see one
     ...forPage(s, getRates()), site: s.site,
   });
