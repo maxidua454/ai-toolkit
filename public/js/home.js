@@ -82,6 +82,22 @@
   $("#fGrid").classList.toggle("six", feats.length === 6);
   $("#features").hidden = !feats.length;
 
+  // ── the models on offer (names only): a button on every pack opens the full list
+  const MODELS = window.HOME_START.models || [];
+  const KINDS = [["video", "Video"], ["image", "Image"], ["audio", "Music & voice"]];
+  const KICON = {
+    video: '<path d="M7 5v14l11-7z" fill="currentColor"/>',
+    image: '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="9.5" r="1.8" fill="currentColor"/><path d="m20 15-4.5-4.5L6 20" fill="none" stroke="currentColor" stroke-width="2"/>',
+    audio: '<path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="18" r="2.5" fill="currentColor"/><circle cx="17" cy="16" r="2.5" fill="currentColor"/>',
+  };
+  const icon = (k, s = 12) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}">${KICON[k] || KICON.video}</svg>`;
+  const chip = (m) => `<li class="mchip mk-${esc(m.kind)}"><span class="mi" aria-hidden="true">${icon(m.kind)}</span>${esc(m.name)}</li>`;
+  const kindsHere = KINDS.filter(([k]) => MODELS.some((m) => m.kind === k));
+  const modelsBtn = MODELS.length ? `<button class="plan-models" type="button" data-models aria-haspopup="dialog">
+      <span class="pm-icons" aria-hidden="true">${kindsHere.map(([k]) => `<i class="mk-${k}">${icon(k, 11)}</i>`).join("")}</span>
+      <span class="pm-text"><b>${MODELS.length} AI models</b> included</span>
+      <span class="pm-see">See all<svg viewBox="0 0 24 24" width="12" height="12"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>` : "";
+
   // ── pricing: every pack lists how many videos of 10, 20 and 30 seconds its credits make
   put("#pTitle", H.pricingTitle); put("#pText", H.pricingText); put("#pNote", H.pricingNote);
   const plans = (H.plans || []).filter(has);
@@ -102,32 +118,25 @@
         <div class="vids-head"><span class="vm"><svg viewBox="0 0 24 24" width="11" height="11"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span>${esc(vname)} videos</div>
         <ul>${LENGTHS.map((s) => `<li>${CHECK}<b>${fmt(count(p, s))}</b> videos of ${s} seconds</li>`).join("")}</ul>
       </div>` : ""}
+      ${modelsBtn}
       ${perks ? `<ul class="perks">${perks}</ul>` : `<div class="perks"></div>`}
       <a class="btn ${i === hot ? "dark" : "light"}" href="${esc(H.ctaLink ? link : `/app?signup=1&pack=${encodeURIComponent(p.name)}`)}"${target}>${esc(button(p))}</a></article>`).join("");
   $("#pricing").hidden = !plans.length;
 
-  // ── the models on offer: the top 5 by name, the rest behind "See all models" (names only)
-  const MODELS = window.HOME_START.models || [], TOP = 5;
-  const KINDS = [["video", "Video"], ["image", "Image"], ["audio", "Music & voice"]];
-  const KICON = {
-    video: '<path d="M7 5v14l11-7z" fill="currentColor"/>',
-    image: '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="9.5" r="1.8" fill="currentColor"/><path d="m20 15-4.5-4.5L6 20" fill="none" stroke="currentColor" stroke-width="2"/>',
-    audio: '<path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="18" r="2.5" fill="currentColor"/><circle cx="17" cy="16" r="2.5" fill="currentColor"/>',
-  };
-  const chip = (m) => `<li class="mchip mk-${esc(m.kind)}"><span class="mi" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12">${KICON[m.kind] || KICON.video}</svg></span>${esc(m.name)}</li>`;
+  // the popup with every model, grouped by type (Esc, the ✕ or a click outside closes it)
   if (MODELS.length) {
-    $("#mTop").innerHTML = MODELS.slice(0, TOP).map(chip).join("");
-    $("#mAll").innerHTML = KINDS.map(([k, label]) => { const list = MODELS.filter((m) => m.kind === k); return list.length ? `<div class="mgroup"><h4>${label} <span>${list.length}</span></h4><ul>${list.map(chip).join("")}</ul></div>` : ""; }).join("");
-    const more = $("#mMore"), all = $("#mAll"), top = $("#mTop");
-    const label = (open) => { more.innerHTML = open ? 'Show less<svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : `See all ${MODELS.length} models<svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
-    label(false);
-    more.hidden = MODELS.length <= TOP;
-    more.addEventListener("click", () => {
-      const open = all.hidden;
-      all.hidden = !open; top.hidden = open; more.setAttribute("aria-expanded", String(open)); label(open);
-      if (!open) $("#mBox").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    $("#mAll").innerHTML = kindsHere.map(([k, label]) => { const list = MODELS.filter((m) => m.kind === k); return `<div class="mgroup"><h4><span class="mi mk-${k}">${icon(k)}</span>${label} <small>${list.length}</small></h4><ul>${list.map(chip).join("")}</ul></div>`; }).join("");
+    $("#mTitle").textContent = `All ${MODELS.length} models`;
+    const modal = $("#mModal"); let opener = null;
+    const close = () => { if (modal.hidden) return; modal.classList.remove("open"); document.documentElement.classList.remove("no-scroll"); setTimeout(() => { modal.hidden = true; }, calm ? 0 : 200); opener?.focus(); };
+    $("#pGrid").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-models]"); if (!b) return;
+      opener = b; modal.hidden = false; document.documentElement.classList.add("no-scroll");
+      requestAnimationFrame(() => modal.classList.add("open")); $("#mClose").focus();
     });
-    $("#mBox").hidden = $("#pricing").hidden;
+    $("#mClose").addEventListener("click", close);
+    modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   }
 
   // ── faq (one open at a time)

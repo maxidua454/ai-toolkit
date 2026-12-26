@@ -99,17 +99,27 @@ function orderedVisible() {
   return ids.map((id, i) => [id, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([id]) => id);
 }
 function orderPanel(catalog) {
-  const ids = orderedVisible();
+  const ids = orderedVisible(), hid = state.data.settings.homeHidden || [];
+  const nm = (id) => esc(catalog[id]?.name || id);
+  // the house button: is this model on the home page's list of models (the "See all" popup on the packs)?
+  const home = (id) => { const on = !hid.includes(id); return `<button type="button" class="ord-home${on ? "" : " off"}" data-home-toggle aria-pressed="${on}" title="${on ? "On the home page list: click to leave it out" : "Not on the home page list: click to add it"}" aria-label="${nm(id)} on the home page list"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path class="slash" d="M3 3l18 18"/></svg></button>`; };
   const row = (id, n) => id === "studio"
-    ? `<li class="ord-row pinned" data-order-id="studio"><span class="ord-n">${n}</span><span class="ord-name">${esc(catalog[id]?.name || id)}</span><span class="ord-lock">always first</span></li>`
-    : `<li class="ord-row" data-order-id="${id}"><span class="ord-n">${n}</span><span class="ord-name">${esc(catalog[id]?.name || id)}</span><span class="ord-btns">
-        <button type="button" data-move="top" title="Move to the top" aria-label="Move ${esc(catalog[id]?.name || id)} to the top">⤒</button><button type="button" data-move="up" title="Move up" aria-label="Move up">▲</button><button type="button" data-move="down" title="Move down" aria-label="Move down">▼</button><button type="button" data-move="bottom" title="Move to the bottom" aria-label="Move to the bottom">⤓</button></span></li>`;
+    ? `<li class="ord-row pinned${hid.includes(id) ? " is-hid" : ""}" data-order-id="studio"><span class="ord-n">${n}</span><span class="ord-name">${nm(id)}</span><span class="ord-lock">always first</span>${home(id)}</li>`
+    : `<li class="ord-row${hid.includes(id) ? " is-hid" : ""}" data-order-id="${id}"><span class="ord-n">${n}</span><span class="ord-name">${nm(id)}</span><span class="ord-btns">
+        <button type="button" data-move="top" title="Move to the top" aria-label="Move ${nm(id)} to the top">⤒</button><button type="button" data-move="up" title="Move up" aria-label="Move up">▲</button><button type="button" data-move="down" title="Move down" aria-label="Move down">▼</button><button type="button" data-move="bottom" title="Move to the bottom" aria-label="Move to the bottom">⤓</button></span>${home(id)}</li>`;
   const cols = ["video", "image", "audio"].map((k) => [k, ids.filter((id) => (MODELS[id]?.kind || "video") === k)]).filter(([, l]) => l.length);
-  return `<section class="panel" id="orderPanel"><div class="panel-head"><div><h3>Order in the customer's model list</h3>
-      <p>Move models up or down: customers see them in this order (under "Recommended" in the model picker). Only models customers can see are listed; one you switch on joins the end after you save. Press "Save changes" to apply.</p></div></div>
+  return `<section class="panel" id="orderPanel"><div class="panel-head"><div><h3>Order of the model lists</h3>
+      <p>Move models up or down: customers see them in this order, in the model picker (under "Recommended") and in the home page's "See all models" list on the packs. The house button decides if a model is on that home page list (it still works in the studio either way). Only models customers can see are listed; one you switch on joins the end after you save. Press "Save changes" to apply.</p></div></div>
     <div class="ord-cols">${cols.map(([k, list]) => `<div class="ord-col"><h4><span>${ORDER_ICON[k]}</span>${KIND[k]} <small>${list.length}</small></h4><ol data-order-list="${k}">${list.map((id, i) => row(id, i + 1)).join("")}</ol></div>`).join("")}</div>
   </section>`;
 }
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-home-toggle]"); if (!t) return;
+  const on = t.classList.toggle("off") === false;
+  t.setAttribute("aria-pressed", String(on)); t.closest("li").classList.toggle("is-hid", !on);
+  t.title = on ? "On the home page list: click to leave it out" : "Not on the home page list: click to add it";
+  $(".save-bar")?.classList.add("is-dirty");
+});
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-move]"); if (!b) return;
   const li = b.closest("li"), ol = li.parentElement, pinned = ol.querySelector(".pinned");
@@ -200,6 +210,8 @@ function readModels() {
     modelsOff: $$("[data-model-on]").filter((x) => !x.checked).map((x) => x.dataset.modelOn),
     extraOn: $$("[data-extra-on]").filter((x) => x.checked).map((x) => x.dataset.extraOn),
     defaultModel: $("#setDefaultModel").value,
+    // models left off the home page list (house button off); ones not listed here keep their old setting
+    homeHidden: (() => { const rows = $$("[data-order-id]"), listed = rows.map((x) => x.dataset.orderId); return [...rows.filter((x) => x.querySelector(".ord-home.off")).map((x) => x.dataset.orderId), ...(state.data.settings.homeHidden || []).filter((id) => !listed.includes(id))]; })(),
     // the list order as arranged, then any model not in the list keeps its old place after those
     modelOrder: (() => { const now = $$("[data-order-id]").map((x) => x.dataset.orderId); return [...now, ...(state.data.settings.modelOrder || []).filter((id) => !now.includes(id))]; })(),
   };

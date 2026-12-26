@@ -33,12 +33,12 @@ async function homePage(signedIn = false) {
     .replace('<script src="js/config.js">', () => `<script>window.STUDIO_START = ${data};</script>\n<script src="js/config.js">`);
 }
 
-// The models customers can use right now, for the list under the packs: display name and type only.
-// Seedance 2.5 always first, then the best rated. No prices, costs or provider names.
+// The models customers can use right now, for the list on the packs: display name and type only,
+// in the owner's order (admin → Models → Order, Seedance 2.5 first), minus any the owner left off the home page.
+// No prices, costs or provider names.
 function modelNames(s) {
-  const m = forPage(s, {}), score = (id) => Number(m.catalog[id]?.score) || 0;
-  return m.models.filter((id) => m.catalog[id]?.name)
-    .sort((a, b) => (b === "studio") - (a === "studio") || score(b) - score(a))
+  const m = forPage(s, {}), hidden = s.homeHidden || [];
+  return m.models.filter((id) => m.catalog[id]?.name && !hidden.includes(id))
     .map((id) => ({ name: m.catalog[id].name, kind: MODELS[id]?.kind || "video" }));
 }
 // The home page gets its own texts and the names of the models on offer: no prices per model, costs or provider names.

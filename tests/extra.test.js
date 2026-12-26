@@ -97,6 +97,16 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
   m = await me();
   ok("customers get the models in that order, Seedance 2.5 always first, the rest after", m.models[0] === "studio" && m.models[1] === "x46" && m.models[2] === "x02" && m.models[3] === "pro" && m.models.length === 16, m.models);
   ok("the activity log notes the new order", (await snap()).audit.some((x) => /model list changed/.test(x.detail || "")));
+  // the home page's list of models: same order, minus the ones the owner left off it
+  const homeList = async () => JSON.parse((await (await fetch(B + "/")).text()).match(/HOME_START = (.*?);<\/script>/)[1]).models.map((x) => x.name);
+  let hl = await homeList();
+  ok("home page list follows the same order (Seedance 2.5 first, then the owner's order)", hl[0] === "Seedance 2.5" && hl[1] === "Suno V6" && hl[2] === "Kling Pro", hl.slice(0, 4));
+  r = await req("a", "PUT", "/api/admin/settings", { homeHidden: ["x46", "bogus"] });
+  hl = await homeList();
+  ok("admin leaves a model off the home page list: gone there, still in the studio", r.s === 200 && JSON.stringify(r.d.settings.homeHidden) === '["x46"]' && !hl.includes("Suno V6") && (await me()).models.includes("x46"), hl.slice(0, 4));
+  ok("the activity log notes it", (await snap()).audit.some((x) => /left out of the home page list/.test(x.detail || "")));
+  r = await req("a", "PUT", "/api/admin/settings", { homeHidden: [] });
+  ok("and back on the home page list", r.s === 200 && (await homeList()).includes("Suno V6"));
   r = await req("a", "PUT", "/api/admin/settings", { modelOrder: [] });
   ok("clearing the order: the usual order again", r.s === 200 && (await me()).models[1] === "pro");
   r = await gen({ model: "x01", quality: "Fast 1080p", duration: 15 });

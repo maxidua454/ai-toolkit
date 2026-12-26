@@ -17,6 +17,7 @@ const DEFAULT_SETTINGS = {
   modelsOff: [],   // models customers can't use right now (also switched off by itself if a price jumps)
   extraOn: [],     // extra BeatAPI models shown to customers (each only once it has its prices)
   modelOrder: [],  // the order of the customer's model list (admin → Models); models not in it follow, as before
+  homeHidden: [],  // models left out of the home page's "all models" list (they still work in the studio)
 };
 const UPLOAD = {
   image: { types: ["image/jpeg", "image/png", "image/webp"], max: 50_000_000 },
