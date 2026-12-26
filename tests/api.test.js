@@ -138,6 +138,10 @@ const LEAK = /beatapi|kie\.ai|kie_|muse|redpanda|creditsConsumed|taskId|apiKeyId
     const flat = modelView({ id: "t", name: "T", kind: "video", qualities: [{ id: "720p", rate: 30, flat: true }], ratios: [], duration: { min: 8, max: 8, fixed: true }, limits: {} });
     const sec = modelView({ id: "t", name: "T", kind: "video", qualities: [{ id: "720p", rate: 3 }], ratios: [], duration: { min: 4, max: 30, default: 10 }, limits: {} });
     ok("models: one-price-per-video models say unit 'generation', others 'second'", flat.pricing.unit === "generation" && flat.pricing.qualities[0].per === "generation" && sec.pricing.unit === "second", { flat: flat.pricing, sec: sec.pricing }); }
+  { const pub = await (await fetch(B + "/api/docs/models")).json(), mine = (await api(okey, "GET", "/models")).d;
+    ok("docs price list: public (no key), the same models and prices as the API", JSON.stringify(pub.models) === JSON.stringify(mine.models) && pub.models.length > 5, { pub: pub.models?.length, api: mine.models?.length });
+    ok("docs price list: no provider names, real names or costs", !LEAK.test(JSON.stringify(pub)), JSON.stringify(pub).match(LEAK)); }
+  ok("docs: has the Models & prices section", html.includes('id="prices"') && html.includes("/api/docs/models"));
   ok("unknown API path: JSON 404", (await api(okey, "GET", "/nothing")).s === 404);
 
   console.log(bad ? bad + " FAILED" : "all API tests passed"); srv.kill(); process.exit(bad ? 1 : 0);

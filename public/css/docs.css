@@ -111,3 +111,20 @@ summary:hover { color: var(--text); }
 .resp-h { margin: 14px 0 -6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
 pre.resp { background: #0b0b0d; border-style: dashed; }
 .fields td:nth-child(3) { color: var(--muted); }
+
+/* Models & prices table */
+.price-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 16px 0 4px; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line); }
+.seg button { padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--accent-soft); color: var(--text); }
+.price-search { flex: 1 1 200px; min-width: 0; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+.price-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.price-tbl td { vertical-align: top; }
+.price-tbl td:first-child { white-space: normal; width: auto; min-width: 180px; }
+.price-tbl .pd { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+.price-tbl .pq { display: block; white-space: nowrap; font-size: 13.5px; }
+.price-tbl .pq b { color: var(--text); font-weight: 600; }
+.price-tbl .pn { display: block; color: var(--warn); font-size: 12px; margin-top: 3px; }
+.price-tbl td:nth-child(2), .price-tbl td:nth-child(4) { white-space: nowrap; }
+.dim { color: var(--faint); }
+@media (max-width: 640px) { .price-tbl { min-width: 640px; } }

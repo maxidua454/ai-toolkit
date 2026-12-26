@@ -41,6 +41,8 @@ app.use(express.static(PUBLIC, {
   setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.set("Cache-Control", "no-cache"); },
 }));
 
+// The public "Models & prices" table on /docs: the same models, names and credit prices customers see (no key needed)
+app.get("/api/docs/models", (req, res, next) => require("./routes/api").liveModels().then((models) => res.set("Cache-Control", "no-store").json({ models })).catch(next));
 app.use("/api/v1", require("./routes/api")); // the public API (API key, not the sign-in cookie)
 app.use("/api", require("./routes/health"));
 app.use("/api", require("./routes/account"));

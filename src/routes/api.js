@@ -167,3 +167,4 @@ router.use((req, res) => res.status(404).json({ error: "Not found. See /docs" })
 
 module.exports = router;
 module.exports.modelView = modelView; // for checks
+module.exports.liveModels = liveModels; // the public price list on /docs (src/app.js)

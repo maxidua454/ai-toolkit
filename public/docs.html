@@ -31,6 +31,7 @@
     <a href="#intro">Introduction</a>
     <a href="#auth">Your API key</a>
     <a href="#credits">Credits &amp; prices</a>
+    <a href="#prices">Models &amp; prices</a>
     <a href="#quickstart">Quick start</a>
     <p class="side-h">Examples</p>
     <a href="#ex-video">Video</a>
@@ -80,6 +81,18 @@
           <code>second</code> (most video models), <code>generation</code> (one price per video, song or voice clip, whatever its length),
           <code>image</code>, or <code>1000_characters</code> (voice). Always read it from <a href="#models">/models</a>: don't assume every video model is per second.</li>
       </ul>
+    </section>
+
+    <section id="prices">
+      <h2>Models &amp; prices</h2>
+      <p>Every model you can use right now, with its price in credits. This list is always up to date. Use the <b>Model id</b> as <code>model</code> and a quality as <code>quality</code> when you create.</p>
+      <div class="price-tools">
+        <div class="seg" id="priceTabs" role="tablist"><button class="on" data-kind="all">All</button><button data-kind="video">Video</button><button data-kind="image">Image</button><button data-kind="audio">Music &amp; voice</button></div>
+        <input class="price-search" id="priceSearch" type="search" placeholder="Search models" aria-label="Search models">
+      </div>
+      <div class="price-wrap"><table class="fields price-tbl"><thead><tr><th>Model</th><th>Model id</th><th>Price</th><th>Length</th><th>References</th></tr></thead>
+        <tbody id="priceBody"><tr><td colspan="5" class="dim">Loading…</td></tr></tbody></table></div>
+      <p class="small" id="priceCount"></p>
     </section>
 
     <section id="quickstart">
@@ -471,6 +484,45 @@ async function uploadFile(path, type, kind) {
   var base = (/onrender\.com$/.test(location.hostname) ? "https://graphicoailabs.com" : location.origin) + "/api/v1";
   document.querySelectorAll(".base").forEach(function (el) { el.textContent = base; });
   document.querySelectorAll("pre code").forEach(function (el) { el.innerHTML = el.innerHTML.split("{{BASE}}").join(base); });
+  // the Models & prices table, from the live list
+  (function () {
+    var body = document.getElementById("priceBody"), all = [], kind = "all", q = "";
+    var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    var num = function (n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }); };
+    var UNIT = { second: "/ second", generation: "/ video", image: "/ image", "1000_characters": "/ 1,000 characters" };
+    function price(m) {
+      var u = m.pricing.unit, unit = m.type === "audio" && u === "generation" ? "/ song" : UNIT[u] || "";
+      var rows = m.pricing.qualities.map(function (x) { return '<span class="pq"><b>' + esc(x.id) + "</b> " + num(x.credits) + " credit" + (x.credits === 1 ? "" : "s") + " " + (x.per === "generation" ? (m.type === "video" ? "/ video" : "") : unit) + "</span>"; }).join("");
+      var notes = [];
+      if (m.pricing.long_video) notes.push("from " + m.pricing.long_video.from_seconds + " s: \u00d7" + m.pricing.long_video.times + " per second");
+      if (m.pricing.per_reference_image) notes.push("+" + num(m.pricing.per_reference_image) + " per reference image");
+      if (m.pricing.reference_video_seconds_billed) notes.push("reference video seconds are charged too");
+      return rows + (notes.length ? '<small class="pn">' + esc(notes.join(" · ")) + "</small>" : "");
+    }
+    function length(m) { if (!m.duration) return '<span class="dim">\u2014</span>'; return m.duration.fixed ? m.duration.fixed + " s" : m.duration.min + "\u2013" + m.duration.max + " s"; }
+    function refs(m) {
+      var r = m.references, out = [];
+      if (r.images) out.push(r.images + " image" + (r.images > 1 ? "s" : "") + (r.image_required ? " (required)" : ""));
+      if (r.videos) out.push(r.videos + " video" + (r.videos > 1 ? "s" : ""));
+      if (r.audios) out.push(r.audios + " audio");
+      return out.length ? esc(out.join(", ")) : '<span class="dim">\u2014</span>';
+    }
+    var TYPE = { video: "Video", image: "Image", audio: "Music & voice" };
+    function draw() {
+      var list = all.filter(function (m) { return (kind === "all" || m.type === kind) && (!q || (m.name + " " + m.id + " " + m.description).toLowerCase().indexOf(q) >= 0); });
+      body.innerHTML = list.length ? list.map(function (m) {
+        return "<tr><td><b>" + esc(m.name) + '</b><small class="pd">' + esc(TYPE[m.type] || m.type) + (m.description ? " · " + esc(m.description) : "") + "</small></td><td><code>" + esc(m.id) + "</code></td><td>" + price(m) + "</td><td>" + length(m) + "</td><td>" + refs(m) + "</td></tr>";
+      }).join("") : '<tr><td colspan="5" class="dim">No model matches.</td></tr>';
+      document.getElementById("priceCount").textContent = list.length + " of " + all.length + " models";
+    }
+    fetch("/api/docs/models").then(function (r) { return r.json(); }).then(function (d) { all = d.models || []; draw(); })
+      .catch(function () { body.innerHTML = '<tr><td colspan="5" class="dim">Couldn\u2019t load the list. Please refresh the page.</td></tr>'; });
+    document.getElementById("priceTabs").onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return; kind = b.dataset.kind;
+      [].forEach.call(this.children, function (x) { x.classList.toggle("on", x === b); }); draw();
+    };
+    document.getElementById("priceSearch").oninput = function () { q = this.value.trim().toLowerCase(); draw(); };
+  })();
   // copy buttons on every code block
   document.querySelectorAll("pre").forEach(function (pre) {
     var b = document.createElement("button"); b.className = "copy"; b.type = "button"; b.textContent = "Copy";
