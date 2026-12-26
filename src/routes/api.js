@@ -32,15 +32,25 @@ async function checkKey(req, res) {
   if (!u || u.status === "removed") throw httpErr(403, "This API key's account no longer exists");
   // 120 requests a minute per key: enough for any platform, stops a runaway loop
   const t = now(), list = (perMinute.get(k.id) || []).filter((x) => t - x < 60000);
-  if (list.length >= 120) { res.set("Retry-After", "30"); throw httpErr(429, "Too many requests. Please slow down and try again in a minute"); }
+  if (list.length >= (Number(process.env.API_PER_MINUTE) || 120)) { res.set("Retry-After", "30"); throw httpErr(429, "Too many requests. Please slow down and try again in a minute"); }
   list.push(t); perMinute.set(k.id, list);
   req.user = u; req.apiKey = k;
 }
 
+// ── Qualities by the name customers see in the studio (the owner's label, e.g. "1080p"), never our
+// internal id. If two qualities of a model had the same label, the internal id keeps them apart.
+function shownQ(M, id) {
+  const q = M?.qualities.find((x) => x.id === id); if (!q) return id;
+  const label = q.label || q.id;
+  return M.qualities.filter((x) => (x.label || x.id) === label).length > 1 ? q.id : label;
+}
+const realQ = (M, name) => M?.qualities.find((q) => shownQ(M, q.id) === String(name))?.id;
+
 // ── What a model accepts and costs, in our credits
 function modelView(M) {
-  const qualities = M.qualities.filter((q) => !q.off && q.rate != null).map((q) => ({ id: q.id, label: q.label || q.id, credits: q.rate, ...(q.flat ? { per: "generation" } : {}) }));
-  const per = M.kind === "image" ? "image" : M.kind === "audio" ? (M.unit === "1k" ? "1000_characters" : "generation") : "second";
+  const qualities = M.qualities.filter((q) => !q.off && q.rate != null).map((q) => ({ id: shownQ(M, q.id), credits: q.rate, ...(q.flat ? { per: "generation" } : {}) }));
+  // video: per second, or one price per video when every quality is flat (e.g. a fixed-length model)
+  const per = M.kind === "image" ? "image" : M.kind === "audio" ? (M.unit === "1k" ? "1000_characters" : "generation") : qualities.length && qualities.every((q) => q.per === "generation") ? "generation" : "second";
   const L = M.limits || {};
   return {
     id: M.id, name: M.name, type: M.kind, description: M.about || "",
@@ -50,7 +60,7 @@ function modelView(M) {
       ...(M.billInputVideo ? { reference_video_seconds_billed: true } : {}),
       ...(M.duration?.longFrom ? { long_video: { from_seconds: M.duration.longFrom, times: M.duration.longTimes } } : {}),
     },
-    default_quality: M.defaultQuality,
+    default_quality: shownQ(M, M.defaultQuality),
     ratios: (M.ratios || []).map((r) => r.value), default_ratio: M.defaultRatio || null,
     duration: M.duration ? (M.duration.fixed ? { fixed: M.duration.max } : { min: M.duration.min, max: M.duration.max, default: M.duration.default }) : null,
     prompt: { min: M.promptMin, max: M.promptMax },
@@ -74,7 +84,7 @@ function apiView(v, s, req) {
   const file = u.videoUrl ? (mediaOn() ? u.videoUrl : `${req.protocol}://${req.get("host")}/api/v1/generations/${v.id}/file`) : null;
   return {
     id: v.id, status, model: modelOf(v), type: u.kind, prompt: v.prompt,
-    quality: u.quality, ratio: v.ratio || null, duration: v.duration > 0 ? v.duration : null,
+    quality: shownQ(MODELS[modelOf(v)], u.quality), ratio: v.ratio || null, duration: v.duration > 0 ? v.duration : null,
     credits: v.credits ?? 0, refunded: status === "failed",
     output_url: file, expires_at: u.expiresAt, expired: u.expired,
     error: u.error, created_at: v.timestamps.requestedAt, completed_at: v.timestamps.completedAt || v.timestamps.failedAt || null,
@@ -83,9 +93,10 @@ function apiView(v, s, req) {
 }
 // The API's names → the studio's
 function toStudio(b) {
-  const r = b.references || {};
+  const r = b.references || {}, M = Object.hasOwn(MODELS, String(b.model)) ? MODELS[b.model] : null;
   return {
-    model: b.model, prompt: b.prompt, quality: b.quality, ratio: b.ratio, duration: b.duration, background: b.background,
+    // quality by the name customers see; "-" = not one of its qualities (refused)
+    model: b.model, prompt: b.prompt, quality: b.quality == null ? undefined : realQ(M, b.quality) ?? "-", ratio: b.ratio, duration: b.duration, background: b.background,
     references: { images: r.images, videos: r.videos, audios: r.audios },
     requestKey: b.request_key, previousVideoId: b.previous_generation_id, credits: b.expected_credits,
   };
@@ -103,7 +114,7 @@ router.post("/quote", wrap(async (req, res) => {
   await settings();
   const b = req.body || {}, M = MODELS[b.model];
   if (!M || !(await liveModels()).some((m) => m.id === b.model)) throw httpErr(400, "Unknown model. See GET /api/v1/models");
-  const quality = b.quality ?? M.defaultQuality;
+  const quality = b.quality == null ? M.defaultQuality : realQ(M, b.quality);
   if (!M.qualities.some((q) => q.id === quality && !q.off)) throw httpErr(400, "This quality isn't available");
   let duration = 0;
   if (M.duration) duration = M.duration.fixed ? M.duration.max : Math.min(M.duration.max, Math.max(M.duration.min, Math.round(Number(b.duration ?? M.duration.default)) || M.duration.default));
@@ -111,7 +122,7 @@ router.post("/quote", wrap(async (req, res) => {
   const secs = Array.isArray(b.reference_video_seconds) ? b.reference_video_seconds.map(Number).filter((x) => x > 0) : [];
   let p;
   try { p = quote({ model: M.id, quality, duration, images: imgs, videoSeconds: secs, chars: String(b.prompt || "").length }); } catch (e) { throw httpErr(400, e.message); }
-  res.json({ model: M.id, quality, duration: M.duration ? duration : null, credits: p.credits });
+  res.json({ model: M.id, quality: shownQ(M, quality), duration: M.duration ? duration : null, credits: p.credits });
 }));
 
 // A reference file (image, video or audio): raw bytes, Content-Type = the file's type, ?kind=image|video|audio
@@ -155,3 +166,4 @@ router.get("/generations/:id/file", wrap(async (req, res) => {
 router.use((req, res) => res.status(404).json({ error: "Not found. See /docs" }));
 
 module.exports = router;
+module.exports.modelView = modelView; // for checks

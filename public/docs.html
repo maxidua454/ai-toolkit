@@ -32,6 +32,11 @@
     <a href="#auth">Your API key</a>
     <a href="#credits">Credits &amp; prices</a>
     <a href="#quickstart">Quick start</a>
+    <p class="side-h">Examples</p>
+    <a href="#ex-video">Video</a>
+    <a href="#ex-image">Image</a>
+    <a href="#ex-music">Music</a>
+    <a href="#ex-voice">Voice</a>
     <p class="side-h">Endpoints</p>
     <a href="#models"><span class="m get">GET</span>Models</a>
     <a href="#balance"><span class="m get">GET</span>Balance</a>
@@ -42,7 +47,7 @@
     <a href="#list"><span class="m get">GET</span>List</a>
     <p class="side-h">Reference</p>
     <a href="#object">Generation object</a>
-    <a href="#errors">Errors</a>
+    <a href="#errors">Errors &amp; retries</a>
     <a href="#limits">Limits &amp; good practice</a>
   </nav>
 
@@ -50,7 +55,7 @@
     <section id="intro">
       <p class="eyebrow">API documentation</p>
       <h1>Build with Graphico AI Labs</h1>
-      <p class="lead">Add AI video, image and audio generation to your own platform. One API key, the same models and the same credit prices you see in the studio.</p>
+      <p class="lead">Add AI video, image, music and voice generation to your own platform. One API key, the same models and the same credit prices you see in the studio.</p>
       <div class="cards">
         <div class="card"><b>Base URL</b><code class="base"></code></div>
         <div class="card"><b>Format</b><span>JSON in, JSON out</span></div>
@@ -61,7 +66,7 @@
     <section id="auth">
       <h2>Your API key</h2>
       <p>Your key is given to you by our team. Send it with every request in the <code>Authorization</code> header:</p>
-      <pre data-lang="http"><code>Authorization: Bearer gai_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre>
+<pre><code>Authorization: Bearer gai_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre>
       <div class="note warn"><b>Keep your key secret.</b> Use it only from your server, never in a web page or mobile app where people can read it. If it leaks, ask us and we'll replace it straight away.</div>
     </section>
 
@@ -69,111 +74,246 @@
       <h2>Credits &amp; prices</h2>
       <p>Your key is linked to your Graphico AI Labs account. Every generation uses <b>credits from that account</b>, at the same price shown in the studio. To add credits, buy a pack as usual.</p>
       <ul class="ticks">
-        <li>The price is known before you start: use <a href="#quote">Price check</a>, or see the prices in <a href="#models">Models</a>.</li>
+        <li>The price is known before you start: use <a href="#quote">Price check</a>, or read it in <a href="#models">Models</a>.</li>
         <li><b>Failed generations are free.</b> The credits come back to your account automatically.</li>
-        <li>Video models are priced per second, image models per image, audio models per generation (or per 1,000 characters for voice).</li>
+        <li>How a model is charged is in its <code>pricing.unit</code>:
+          <code>second</code> (most video models), <code>generation</code> (one price per video, song or voice clip, whatever its length),
+          <code>image</code>, or <code>1000_characters</code> (voice). Always read it from <a href="#models">/models</a>: don't assume every video model is per second.</li>
       </ul>
     </section>
 
     <section id="quickstart">
       <h2>Quick start</h2>
-      <p>Three steps: create a generation, check it until it's done, then download the file.</p>
+      <p>Copy this small helper once. It does three things for you:</p>
+      <ul class="ticks">
+        <li>Sends a <code>request_key</code> with every create, so a retry after a dropped connection <b>never charges twice</b>.</li>
+        <li>Tries again by itself after a connection problem, a <code>429</code> or a <code>5xx</code>. A failed <i>check</i> never means the generation failed.</li>
+        <li>Only reports a failure when the generation's own <code>status</code> is <code>"failed"</code> (then the credits are already back).</li>
+      </ul>
       <div class="tabs" data-tabs>
-        <div class="tab-bar"><button class="on" data-tab="curl">cURL</button><button data-tab="js">Node.js</button><button data-tab="py">Python</button></div>
-<pre data-tab-body="curl"><code># 1. Create a 10-second video
-curl -X POST {{BASE}}/generations \
-  -H "Authorization: Bearer $GRAPHICO_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"studio","prompt":"A red fox running through fresh snow at sunrise, slow motion","duration":10,"ratio":"16:9"}'
+        <div class="tab-bar"><button class="on" data-tab="js">Node.js</button><button data-tab="py">Python</button><button data-tab="curl">cURL</button></div>
+<pre data-tab-body="js"><code>// graphico.js · Node.js 18 or newer
+const crypto = require("crypto");
+const API = "{{BASE}}";
+const KEY = process.env.GRAPHICO_API_KEY;
+const sleep = (ms) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
 
-# 2. Check it (repeat every 10 seconds until status is "completed" or "failed")
-curl {{BASE}}/generations/GENERATION_ID \
-  -H "Authorization: Bearer $GRAPHICO_API_KEY"
-
-# 3. Download output_url when it's completed</code></pre>
-<pre data-tab-body="js" hidden><code>const API = "{{BASE}}";
-const headers = { Authorization: `Bearer ${process.env.GRAPHICO_API_KEY}`, "Content-Type": "application/json" };
-
-// 1. Create
-let gen = await fetch(`${API}/generations`, {
-  method: "POST", headers,
-  body: JSON.stringify({ model: "studio", prompt: "A red fox running through fresh snow at sunrise, slow motion", duration: 10, ratio: "16:9" }),
-}).then((r) => r.json());
-if (gen.error) throw new Error(gen.error);
-
-// 2. Check until it's done
-while (gen.status === "queued" || gen.status === "processing") {
-  await new Promise((r) => setTimeout(r, 10000));
-  gen = await fetch(`${API}/generations/${gen.id}`, { headers }).then((r) => r.json());
+// One API request. Connection problems, 409, 429 and 5xx are tried again (up to 5 times).
+async function call(method, path, body) {
+  for (let attempt = 1; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(API + path, {
+        method,
+        headers: { Authorization: `Bearer ${KEY}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (err) {                                   // no connection: wait and try again
+      if (attempt &gt;= 5) throw err;
+      await sleep(3000 * attempt); continue;
+    }
+    const data = await res.json().catch(() =&gt; ({}));
+    if (res.ok) return data;
+    if (data.generation) return data.generation;      // it couldn't start: status "failed", no credits used
+    if ((res.status === 409 || res.status === 429 || res.status &gt;= 500) &amp;&amp; attempt &lt; 5) { await sleep(3000 * attempt); continue; }
+    throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { status: res.status });
+  }
 }
 
-// 3. Use the file
-if (gen.status === "completed") console.log("Ready:", gen.output_url);
-else console.log("Failed (credits returned):", gen.error);</code></pre>
-<pre data-tab-body="py" hidden><code>import os, time, requests
+// Start a generation. Save request_key with your order: sending it again returns the same generation.
+function create(params, requestKey = crypto.randomUUID()) {
+  return call("POST", "/generations", { ...params, request_key: requestKey });
+}
+
+// Wait until it is completed or failed. If this throws, the generation is NOT failed:
+// it is still running. Call waitFor(id) again later.
+async function waitFor(id) {
+  for (;;) {
+    const gen = await call("GET", `/generations/${id}`);
+    if (gen.status === "completed" || gen.status === "failed") return gen;
+    await sleep(10000);
+  }
+}
+
+module.exports = { call, create, waitFor };</code></pre>
+<pre data-tab-body="py" hidden><code># graphico.py · pip install requests
+import os, time, uuid, requests
 
 API = "{{BASE}}"
-headers = {"Authorization": f"Bearer {os.environ['GRAPHICO_API_KEY']}"}
+KEY = os.environ["GRAPHICO_API_KEY"]
 
-# 1. Create
-gen = requests.post(f"{API}/generations", headers=headers, json={
-    "model": "studio",
-    "prompt": "A red fox running through fresh snow at sunrise, slow motion",
-    "duration": 10, "ratio": "16:9",
-}).json()
-if "error" in gen: raise Exception(gen["error"])
+class ApiError(Exception):
+    def __init__(self, message, status):
+        super().__init__(message)
+        self.status = status
 
-# 2. Check until it's done
-while gen["status"] in ("queued", "processing"):
-    time.sleep(10)
-    gen = requests.get(f"{API}/generations/{gen['id']}", headers=headers).json()
+def call(method, path, body=None):
+    """One API request. Connection problems, 409, 429 and 5xx are tried again (up to 5 times)."""
+    for attempt in range(1, 6):
+        try:
+            r = requests.request(method, API + path, json=body, timeout=60,
+                                 headers={"Authorization": f"Bearer {KEY}"})
+        except requests.RequestException:          # no connection: wait and try again
+            if attempt == 5:
+                raise
+            time.sleep(3 * attempt)
+            continue
+        try:
+            data = r.json()
+        except ValueError:
+            data = {}
+        if r.ok:
+            return data
+        if data.get("generation"):                 # it couldn't start: status "failed", no credits used
+            return data["generation"]
+        if (r.status_code in (409, 429) or r.status_code &gt;= 500) and attempt &lt; 5:
+            time.sleep(3 * attempt)
+            continue
+        raise ApiError(data.get("error") or f"HTTP {r.status_code}", r.status_code)
 
-# 3. Use the file
-print(gen["output_url"] if gen["status"] == "completed" else gen["error"])</code></pre>
+def create(params, request_key=None):
+    """Start a generation. Save request_key with your order: sending it again returns the same generation."""
+    return call("POST", "/generations", {**params, "request_key": request_key or str(uuid.uuid4())})
+
+def wait_for(gen_id):
+    """Wait until it is completed or failed. If this raises, the generation is NOT failed:
+    it is still running. Call wait_for(gen_id) again later."""
+    while True:
+        gen = call("GET", f"/generations/{gen_id}")
+        if gen["status"] in ("completed", "failed"):
+            return gen
+        time.sleep(10)</code></pre>
+<pre data-tab-body="curl" hidden><code>curl -X POST {{BASE}}/generations \
+  -H "Authorization: Bearer $GRAPHICO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"studio","prompt":"A red fox running through fresh snow at sunrise, slow motion","duration":10,"ratio":"16:9","request_key":"order-1001"}'</code></pre>
       </div>
+      <p>Then make something and use the file:</p>
+      <div class="tabs" data-tabs>
+        <div class="tab-bar"><button class="on" data-tab="js">Node.js</button><button data-tab="py">Python</button><button data-tab="curl">cURL</button></div>
+<pre data-tab-body="js"><code>const { create, waitFor } = require("./graphico");
+
+(async () =&gt; {
+  let gen = await create({ model: "studio", prompt: "A red fox running through fresh snow at sunrise, slow motion", duration: 10, ratio: "16:9" });
+  gen = await waitFor(gen.id);
+  if (gen.status === "completed") console.log("Ready:", gen.output_url);
+  else console.log("Failed, credits returned:", gen.error);
+})();</code></pre>
+<pre data-tab-body="py" hidden><code>from graphico import create, wait_for
+
+gen = create({"model": "studio", "prompt": "A red fox running through fresh snow at sunrise, slow motion",
+              "duration": 10, "ratio": "16:9"})
+gen = wait_for(gen["id"])
+if gen["status"] == "completed":
+    print("Ready:", gen["output_url"])
+else:
+    print("Failed, credits returned:", gen["error"])</code></pre>
+<pre data-tab-body="curl" hidden><code>curl {{BASE}}/generations/GENERATION_ID \
+  -H "Authorization: Bearer $GRAPHICO_API_KEY"</code></pre>
+      </div>
+      <p class="small">With cURL, repeat the check every 10 seconds until <code>status</code> is <code>completed</code> (download <code>output_url</code>) or <code>failed</code>. If a check gets no answer, just ask again: the generation keeps running.</p>
+    </section>
+
+    <section id="ex-video">
+      <h2>Example: video</h2>
+      <p>A 10-second Seedance 2.5 video in portrait. Priced per second: 10 seconds = 10 credits.</p>
+<pre><code>gen = await create({ model: "studio", prompt: "Close-up of a barista pouring latte art, soft morning light", duration: 10, ratio: "9:16" });</code></pre>
+      <p>Bring a photo to life: <a href="#uploads">upload it</a> first, then point to it in the prompt as <code>@Image1</code>.</p>
+<pre><code>const up = await uploadFile("photo.jpg", "image/jpeg", "image");   // see "Upload a file"
+gen = await create({ model: "studio", prompt: "@Image1 turns to the camera and smiles", duration: 8, ratio: "9:16", references: { images: [up.url] } });</code></pre>
+      <p class="small">Some video models have one price per video and a fixed length, for example Veo 3.1 (always 8 seconds). Their <code>pricing.unit</code> is <code>generation</code>: you can leave out <code>duration</code>.</p>
+    </section>
+
+    <section id="ex-image">
+      <h2>Example: image</h2>
+      <p>A square Seedream 5.5 image in 2K. Priced per image.</p>
+<pre><code>gen = await create({ model: "picture", prompt: "Minimal product photo of a white sneaker on a pastel background", quality: "2K", ratio: "1:1" });</code></pre>
+      <p>Edit an image you upload:</p>
+<pre><code>const up = await uploadFile("room.png", "image/png", "image");
+gen = await create({ model: "picture", prompt: "Make @Image1 look like a cosy winter evening", quality: "2K", references: { images: [up.url] } });</code></pre>
+      <p class="small"><code>output_url</code> is a PNG, JPG or WebP image.</p>
+    </section>
+
+    <section id="ex-music">
+      <h2>Example: music</h2>
+      <p>A full song with vocals from a text description (Suno V6). One price per song. No <code>duration</code> or <code>ratio</code> needed.</p>
+<pre><code>gen = await create({ model: "x46", prompt: "Upbeat summer pop song with female vocals about a road trip with friends" });</code></pre>
+      <p class="small"><code>output_url</code> is an audio file (usually MP3). Songs take longer than images: check <code>estimated_seconds</code>.</p>
+    </section>
+
+    <section id="ex-voice">
+      <h2>Example: voice</h2>
+      <p>Text to speech: the <code>prompt</code> is the text to read aloud. Priced per 1,000 characters, so check the price first.</p>
+<pre><code>const text = "Welcome to our store. Today every coffee is half price until noon.";
+const price = await call("POST", "/quote", { model: "x52", prompt: text });   // { credits: 3, … }
+gen = await create({ model: "x52", prompt: text });</code></pre>
+      <p class="small">Model ids such as <code>x46</code> and <code>x52</code> come from <a href="#models">/models</a>. The list can change over time, so read it from there.</p>
     </section>
 
     <section id="models" class="ep">
       <h2><span class="m get">GET</span><code>/models</code></h2>
-      <p>The models your key can use right now, with what each one accepts and its price in credits. The list can change, so read it from here instead of hard-coding it.</p>
+      <p>The models your key can use right now, with what each one accepts and its price in credits. These are the same models, names, limits and prices as in the studio.</p>
 <pre><code>curl {{BASE}}/models -H "Authorization: Bearer $GRAPHICO_API_KEY"</code></pre>
-      <details open><summary>Example answer</summary>
-<pre><code>{
+      <p class="resp-h">Example answer (two of the models)</p>
+<pre class="resp"><code>{
   "models": [
     {
-      "id": "studio",
-      "name": "Seedance 2.5",
+      "id": "minimax",
+      "name": "MiniMax H3",
       "type": "video",
-      "description": "Best value, with sound",
-      "pricing": { "unit": "second", "qualities": [{ "id": "720p", "label": "720p", "credits": 1 }] },
-      "default_quality": "720p",
-      "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+      "description": "Videos over 15 seconds cost double per second",
+      "pricing": {
+        "unit": "second",
+        "qualities": [
+          { "id": "768p", "credits": 3 },
+          { "id": "1080p", "credits": 5 }
+        ],
+        "reference_video_seconds_billed": true,
+        "long_video": { "from_seconds": 16, "times": 2 }
+      },
+      "default_quality": "768p",
+      "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"],
       "default_ratio": "16:9",
       "duration": { "min": 4, "max": 30, "default": 10 },
       "prompt": { "min": 1, "max": 5000 },
-      "references": { "images": 20, "videos": 5, "audios": 5, "total": 20 }
+      "references": { "images": 9, "videos": 3, "audios": 3, "video_total_seconds": 30 }
+    },
+    {
+      "id": "x01",
+      "name": "Veo 3.1",
+      "type": "video",
+      "pricing": {
+        "unit": "generation",
+        "qualities": [
+          { "id": "Fast 720p", "credits": 30, "per": "generation" },
+          …
+        ]
+      },
+      "duration": { "fixed": 8 },
+      …
     }
   ]
-}</code></pre></details>
+}</code></pre>
       <table class="fields"><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
         <tr><td><code>id</code></td><td>Send this as <code>model</code> when you create.</td></tr>
-        <tr><td><code>type</code></td><td><code>video</code>, <code>image</code> or <code>audio</code>.</td></tr>
-        <tr><td><code>pricing.unit</code></td><td><code>second</code> (video), <code>image</code>, <code>generation</code> or <code>1000_characters</code>. Each quality's <code>credits</code> is the price per unit.</td></tr>
-        <tr><td><code>pricing.long_video</code></td><td>If present: from <code>from_seconds</code> on, the price per second is multiplied by <code>times</code>.</td></tr>
-        <tr><td><code>pricing.per_reference_image</code></td><td>If present: extra credits for each reference image.</td></tr>
-        <tr><td><code>pricing.reference_video_seconds_billed</code></td><td>If present: the length of your reference videos is charged too, at the same rate per second.</td></tr>
-        <tr><td><code>duration</code></td><td>Allowed length in seconds, or <code>{ "fixed": n }</code> for one length only. <code>null</code> for images and audio.</td></tr>
+        <tr><td><code>type</code></td><td><code>video</code>, <code>image</code> or <code>audio</code> (music and voice).</td></tr>
+        <tr><td><code>pricing.unit</code></td><td><code>second</code>, <code>generation</code> (one price whatever the length), <code>image</code> or <code>1000_characters</code>.</td></tr>
+        <tr><td><code>pricing.qualities</code></td><td>Send a quality's <code>id</code> as <code>quality</code> (the same name you see in the studio). <code>credits</code> is the price per unit; <code>"per": "generation"</code> means one price per video.</td></tr>
+        <tr><td><code>pricing.long_video</code></td><td>From <code>from_seconds</code> on, the price per second is multiplied by <code>times</code>.</td></tr>
+        <tr><td><code>pricing.per_reference_image</code></td><td>Extra credits for each reference image.</td></tr>
+        <tr><td><code>pricing.reference_video_seconds_billed</code></td><td>The length of your reference videos is charged too, at the same rate per second.</td></tr>
+        <tr><td><code>duration</code></td><td>Allowed length in whole seconds (<code>min</code> to <code>max</code>), or <code>{ "fixed": n }</code> for one length only. <code>null</code> for images and audio.</td></tr>
         <tr><td><code>references</code></td><td>How many reference images, videos and audio files the model takes. <code>image_required</code>: it needs at least one image.</td></tr>
-        <tr><td><code>transparent_background</code></td><td>If present: you can send <code>"background": "transparent"</code>.</td></tr>
+        <tr><td><code>transparent_background</code></td><td>You can send <code>"background": "transparent"</code>.</td></tr>
       </tbody></table>
     </section>
 
     <section id="balance" class="ep">
       <h2><span class="m get">GET</span><code>/balance</code></h2>
       <p>The credits left on your account.</p>
-<pre><code>curl {{BASE}}/balance -H "Authorization: Bearer $GRAPHICO_API_KEY"
-
-{ "credits_left": 1450, "credits_total": 2000, "credits_used": 550, "expires_at": null }</code></pre>
+<pre><code>curl {{BASE}}/balance -H "Authorization: Bearer $GRAPHICO_API_KEY"</code></pre>
+      <p class="resp-h">Answer</p>
+<pre class="resp"><code>{ "credits_left": 1450, "credits_total": 2000, "credits_used": 550, "expires_at": null }</code></pre>
     </section>
 
     <section id="quote" class="ep">
@@ -181,10 +321,10 @@ print(gen["output_url"] if gen["status"] == "completed" else gen["error"])</code
       <p>The price of a generation before you make it. Nothing is started and no credits are used.</p>
 <pre><code>curl -X POST {{BASE}}/quote \
   -H "Authorization: Bearer $GRAPHICO_API_KEY" -H "Content-Type: application/json" \
-  -d '{"model":"studio","quality":"720p","duration":15}'
-
-{ "model": "studio", "quality": "720p", "duration": 15, "credits": 15 }</code></pre>
-      <p class="small">Optional: <code>reference_images</code> (a number), <code>reference_video_seconds</code> (a list of lengths), <code>prompt</code> (for voice models priced by characters).</p>
+  -d '{"model":"studio","quality":"1080p","duration":15}'</code></pre>
+      <p class="resp-h">Answer</p>
+<pre class="resp"><code>{ "model": "studio", "quality": "1080p", "duration": 15, "credits": 15 }</code></pre>
+      <p class="small">Optional: <code>reference_images</code> (a number), <code>reference_video_seconds</code> (a list of lengths), <code>prompt</code> (for voice, priced by characters).</p>
     </section>
 
     <section id="uploads" class="ep">
@@ -193,68 +333,83 @@ print(gen["output_url"] if gen["status"] == "completed" else gen["error"])</code
 <pre><code>curl -X POST "{{BASE}}/uploads?kind=image&amp;name=photo.jpg" \
   -H "Authorization: Bearer $GRAPHICO_API_KEY" \
   -H "Content-Type: image/jpeg" \
-  --data-binary @photo.jpg
-
-{ "url": "https://…/file.jpg", "kind": "image", "seconds": null, "expires_in_hours": 24 }</code></pre>
+  --data-binary @photo.jpg</code></pre>
+      <p class="resp-h">Answer</p>
+<pre class="resp"><code>{ "url": "https://…/file.jpg", "kind": "image", "seconds": null, "expires_in_hours": 24 }</code></pre>
+      <div class="tabs" data-tabs>
+        <div class="tab-bar"><button class="on" data-tab="js">Node.js</button><button data-tab="py">Python</button></div>
+<pre data-tab-body="js"><code>const fs = require("fs");
+async function uploadFile(path, type, kind) {
+  const res = await fetch(`${API}/uploads?kind=${kind}&amp;name=${encodeURIComponent(path)}`, {
+    method: "POST", headers: { Authorization: `Bearer ${KEY}`, "Content-Type": type }, body: fs.readFileSync(path),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;   // { url, kind, seconds }
+}</code></pre>
+<pre data-tab-body="py" hidden><code>def upload_file(path, content_type, kind):
+    with open(path, "rb") as f:
+        r = requests.post(f"{API}/uploads", params={"kind": kind, "name": os.path.basename(path)}, data=f,
+                          headers={"Authorization": f"Bearer {KEY}", "Content-Type": content_type}, timeout=300)
+    data = r.json()
+    if not r.ok:
+        raise ApiError(data.get("error"), r.status_code)
+    return data   # {"url": ..., "kind": ..., "seconds": ...}</code></pre>
+      </div>
       <table class="fields"><thead><tr><th>kind</th><th>Content-Type</th><th>Largest file</th></tr></thead><tbody>
         <tr><td><code>image</code></td><td>image/jpeg, image/png, image/webp</td><td>50 MB</td></tr>
         <tr><td><code>video</code></td><td>video/mp4, video/quicktime</td><td>50 MB</td></tr>
         <tr><td><code>audio</code></td><td>audio/mpeg, audio/wav, audio/aac, audio/mp4</td><td>50 MB</td></tr>
       </tbody></table>
-      <p class="small">Only files uploaded with your key can be used as references, so the price is always measured correctly.</p>
+      <p class="small">Only files uploaded with your key can be used as references, so the price is always measured correctly. Each model's own limits are in <code>references</code> in /models.</p>
     </section>
 
     <section id="create" class="ep">
       <h2><span class="m post">POST</span><code>/generations</code></h2>
-      <p>Start a video, image or audio generation. The credits are taken when it starts, and given back if it fails. You get the generation object straight away with <code>status: "queued"</code>.</p>
+      <p>Start a video, image, music or voice generation. The credits are taken when it starts, and given back if it fails. You get the generation object straight away with <code>status: "queued"</code>.</p>
       <table class="fields"><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
         <tr><td><code>model</code> <em>required</em></td><td>A model <code>id</code> from <a href="#models">/models</a>.</td></tr>
-        <tr><td><code>prompt</code> <em>required</em></td><td>What to make. Length limits are in <code>/models</code>.</td></tr>
+        <tr><td><code>prompt</code> <em>required</em></td><td>What to make (for voice: the text to read). Length limits are in <code>/models</code>.</td></tr>
+        <tr><td><code>request_key</code> <em>recommended</em></td><td>Your own unique id for this request (up to 80 characters), for example your order number. If the connection drops and you send the same request again with the same key, you get the same generation back and <b>pay only once</b>. To try again after a <code>failed</code> generation, use a new key.</td></tr>
         <tr><td><code>quality</code></td><td>A quality <code>id</code> of the model. Default: the model's <code>default_quality</code>.</td></tr>
         <tr><td><code>duration</code></td><td>Seconds (video only). Default: the model's default length.</td></tr>
         <tr><td><code>ratio</code></td><td>For example <code>"16:9"</code>, <code>"9:16"</code>, <code>"1:1"</code>. Must be one of the model's <code>ratios</code>.</td></tr>
         <tr><td><code>references</code></td><td><code>{ "images": [url], "videos": [url], "audios": [url] }</code> with urls from <a href="#uploads">/uploads</a>. In the prompt you can point to reference images as <code>@Image1</code>, <code>@Image2</code>… (in the order you sent them).</td></tr>
         <tr><td><code>background</code></td><td><code>"transparent"</code> for models with <code>transparent_background</code>.</td></tr>
-        <tr><td><code>request_key</code></td><td>Your own unique id for this request (up to 80 characters). If the connection drops and you send it again with the same key, you get the same generation back and pay only once. Strongly recommended.</td></tr>
         <tr><td><code>expected_credits</code></td><td>Optional safety check: if the price isn't exactly this number, nothing is started and you get an error.</td></tr>
         <tr><td><code>previous_generation_id</code></td><td>Continue an earlier video (models with <code>can_continue</code> only).</td></tr>
       </tbody></table>
 <pre><code>curl -X POST {{BASE}}/generations \
   -H "Authorization: Bearer $GRAPHICO_API_KEY" -H "Content-Type: application/json" \
-  -d '{
-    "model": "studio",
-    "prompt": "@Image1 comes to life: she turns to the camera and smiles",
-    "duration": 8,
-    "ratio": "9:16",
-    "references": { "images": ["https://…/file.jpg"] },
-    "request_key": "order-1042"
-  }'</code></pre>
-      <p>Answer: <code>201 Created</code> with the <a href="#object">generation object</a>. If the same <code>request_key</code> was used before, the earlier generation comes back with <code>200</code>.</p>
+  -d '{"model":"studio","prompt":"@Image1 comes to life: she turns to the camera and smiles","duration":8,"ratio":"9:16","references":{"images":["https://…/file.jpg"]},"request_key":"order-1042"}'</code></pre>
+      <p>Answer: <code>201 Created</code> with the <a href="#object">generation object</a>. Same <code>request_key</code> again: the earlier generation, with <code>200</code>.</p>
+      <p class="small">If it couldn't be started at all (<code>502</code> / <code>503</code>), the answer has <code>error</code> and the <code>generation</code> with <code>status: "failed"</code>. No credits were used.</p>
     </section>
 
     <section id="get" class="ep">
       <h2><span class="m get">GET</span><code>/generations/{id}</code></h2>
       <p>Check one generation. Ask every 5 to 15 seconds until <code>status</code> is <code>completed</code> or <code>failed</code>. <code>estimated_seconds</code> tells you roughly how long it usually takes.</p>
 <pre><code>curl {{BASE}}/generations/vid_8f2c1a9b7d3e4f60 -H "Authorization: Bearer $GRAPHICO_API_KEY"</code></pre>
+      <div class="note">If this request fails (no connection, <code>429</code>, <code>5xx</code>), it says nothing about the generation: it is still running. Wait a little and ask again.</div>
     </section>
 
     <section id="list" class="ep">
       <h2><span class="m get">GET</span><code>/generations</code></h2>
       <p>Your latest generations made with this key, newest first. <code>?limit=</code> 1 to 100 (default 20). Add <code>&amp;all=1</code> to include ones made in the studio too.</p>
-<pre><code>curl "{{BASE}}/generations?limit=10" -H "Authorization: Bearer $GRAPHICO_API_KEY"
-
-{ "generations": [ { "id": "vid_…", "status": "completed", … } ] }</code></pre>
+<pre><code>curl "{{BASE}}/generations?limit=10" -H "Authorization: Bearer $GRAPHICO_API_KEY"</code></pre>
+      <p class="resp-h">Answer</p>
+<pre class="resp"><code>{ "generations": [ { "id": "vid_…", "status": "completed", … } ] }</code></pre>
     </section>
 
     <section id="object">
       <h2>The generation object</h2>
-<pre><code>{
+<pre class="resp"><code>{
   "id": "vid_8f2c1a9b7d3e4f60",
   "status": "completed",
   "model": "studio",
   "type": "video",
   "prompt": "A red fox running through fresh snow at sunrise, slow motion",
-  "quality": "720p",
+  "quality": "1080p",
   "ratio": "16:9",
   "duration": 10,
   "credits": 10,
@@ -268,28 +423,31 @@ print(gen["output_url"] if gen["status"] == "completed" else gen["error"])</code
   "estimated_seconds": 60
 }</code></pre>
       <table class="fields"><thead><tr><th>status</th><th>Meaning</th></tr></thead><tbody>
-        <tr><td><code>queued</code></td><td>Accepted, waiting to start.</td></tr>
+        <tr><td><code>queued</code></td><td>Accepted, waiting to start (also while it is being retried automatically).</td></tr>
         <tr><td><code>processing</code></td><td>Being made right now.</td></tr>
         <tr><td><code>completed</code></td><td>Done. Download <code>output_url</code>.</td></tr>
-        <tr><td><code>failed</code></td><td>It couldn't be made. The credits were given back (<code>refunded: true</code>). You can try again.</td></tr>
+        <tr><td><code>failed</code></td><td>Final: it couldn't be made, and the credits were given back (<code>refunded: true</code>). Try again with a new <code>request_key</code>.</td></tr>
       </tbody></table>
+      <p class="small"><code>error</code> is <code>null</code> unless the status is <code>failed</code>. Check <code>status</code>, not whether the <code>error</code> field exists.</p>
       <div class="note"><b>Download your files.</b> <code>output_url</code> works until <code>expires_at</code> (a time in milliseconds). Save the file on your own storage straight away; after that the link stops working.</div>
     </section>
 
     <section id="errors">
-      <h2>Errors</h2>
-      <p>Every error answers with a status code and a short message you can show or log:</p>
-<pre><code>{ "error": "Not enough credits: this needs 15, you have 4" }</code></pre>
-      <table class="fields"><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
-        <tr><td><code>400</code></td><td>Something in the request is wrong (unknown model, prompt too long, wrong price…). The message says what.</td></tr>
-        <tr><td><code>401</code></td><td>The API key is missing or wrong.</td></tr>
-        <tr><td><code>402</code></td><td>Not enough credits. Add credits to your account.</td></tr>
-        <tr><td><code>403</code></td><td>The key is paused, or the model is switched off right now.</td></tr>
-        <tr><td><code>404</code></td><td>That generation doesn't exist (or isn't yours).</td></tr>
-        <tr><td><code>410</code></td><td>The file has expired.</td></tr>
-        <tr><td><code>429</code></td><td>Too many requests. Wait a little and try again (see <code>Retry-After</code>).</td></tr>
-        <tr><td><code>502</code> / <code>503</code></td><td>Busy or couldn't start right now. No credits were used. Try again in a minute.</td></tr>
+      <h2>Errors &amp; retries</h2>
+      <p>A request that didn't work answers with an HTTP status code and a short message:</p>
+<pre class="resp"><code>{ "error": "Not enough credits: this needs 15, you have 4" }</code></pre>
+      <table class="fields"><thead><tr><th>Code</th><th>Meaning</th><th>What to do</th></tr></thead><tbody>
+        <tr><td><code>400</code></td><td>Something in the request is wrong (unknown model, prompt too long, wrong price…). The message says what.</td><td>Fix the request.</td></tr>
+        <tr><td><code>401</code></td><td>The API key is missing or wrong.</td><td>Check the key.</td></tr>
+        <tr><td><code>402</code></td><td>Not enough credits.</td><td>Add credits.</td></tr>
+        <tr><td><code>403</code></td><td>The key is paused, or the model is switched off right now.</td><td>Contact us / pick another model.</td></tr>
+        <tr><td><code>404</code></td><td>That generation doesn't exist (or isn't yours).</td><td>Check the id.</td></tr>
+        <tr><td><code>409</code></td><td>The same request is still being started.</td><td>Try again in a few seconds, same <code>request_key</code>.</td></tr>
+        <tr><td><code>410</code></td><td>The file has expired.</td><td>Make it again.</td></tr>
+        <tr><td><code>429</code></td><td>Too many requests.</td><td>Wait (see <code>Retry-After</code>) and try again.</td></tr>
+        <tr><td><code>502</code> / <code>503</code></td><td>Busy, or it couldn't start. No credits were used.</td><td>Try again in a minute.</td></tr>
       </tbody></table>
+      <div class="note"><b>Connection problems are not failures.</b> If a request gets no answer, or a <code>429</code> / <code>5xx</code>, nothing about your generation changed. When creating, repeat the request with the <b>same</b> <code>request_key</code>: you get the generation that already started and pay once. When checking, just ask again.</div>
     </section>
 
     <section id="limits">

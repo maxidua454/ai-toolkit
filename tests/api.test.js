@@ -1,7 +1,7 @@
 // The public API (/api/v1) and admin → API keys. Memory store, simulated provider: nothing real.
 const { spawn } = require("child_process"), path = require("path"), fs = require("fs");
 const D = path.join(__dirname, "..") + path.sep, B = "http://localhost:3197";
-const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", BEATAPI_API_KEY: "mock", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3197", MOCK_MS: "2500", MEDIA_BASE: "", MEDIA_KEY: "" } });
+const srv = spawn(process.execPath, ["server.js"], { cwd: D, env: { ...process.env, STORE: "memory", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", BEATAPI_API_KEY: "mock", ADMIN_PASSWORD: "adm", SESSION_SECRET: "s", PORT: "3197", API_PER_MINUTE: "1000", MOCK_MS: "2500", MEDIA_BASE: "", MEDIA_KEY: "" } });
 let log = ""; srv.stderr.on("data", (d) => (log += d)); srv.stdout.on("data", (d) => (log += d));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), jar = {}; let bad = 0;
 const ok = (n, c, x = "") => { if (!c) bad++; console.log(c ? "PASS" : "FAIL", n, c ? "" : JSON.stringify(x).slice(0, 600)); };
@@ -48,6 +48,13 @@ const LEAK = /beatapi|kie\.ai|kie_|muse|redpanda|creditsConsumed|taskId|apiKeyId
   r = await api(key, "GET", "/models");
   ok("admin renames and reprices: the API shows the new name and price", r.d.models.find((m) => m.id === "pro")?.name === "Wan Pro" && r.d.models.find((m) => m.id === "pro").pricing.qualities[0].credits === 9, r.d.models.find((m) => m.id === "pro"));
 
+  // ── qualities by the name customers see (the owner labels Seedance's quality "1080p"): never the internal id
+  await req("a", "PUT", "/api/admin/settings", { catalog: { studio: { labels: { "720p": "1080p" } } } });
+  r = await api(key, "GET", "/models");
+  { const st = r.d.models.find((m) => m.id === "studio");
+    ok("models: Seedance's quality is shown as '1080p', as customers see it; '720p' appears nowhere", st.pricing.qualities.map((q) => q.id).join() === "1080p" && st.default_quality === "1080p" && !JSON.stringify(st).includes("720p") && !("label" in st.pricing.qualities[0]), st.pricing); }
+  ok("price check takes '1080p' and answers '1080p'; '720p' is refused", (await api(key, "POST", "/quote", { model: "studio", quality: "1080p", duration: 10 })).d.quality === "1080p" && (await api(key, "POST", "/quote", { model: "studio", quality: "720p", duration: 10 })).s === 400);
+
   // ── credits
   r = await api(key, "GET", "/balance");
   ok("balance before any credits: 0", r.s === 200 && r.d.credits_left === 0, r.d);
@@ -66,9 +73,11 @@ const LEAK = /beatapi|kie\.ai|kie_|muse|redpanda|creditsConsumed|taskId|apiKeyId
   ok("no model: 400", (await api(key, "POST", "/generations", { prompt: "x" })).s === 400);
   ok("unknown model: 400", (await api(key, "POST", "/generations", { model: "zzz", prompt: "x" })).s === 400);
   ok("wrong expected_credits: refused, nothing started", (await api(key, "POST", "/generations", { model: "studio", prompt: "a fox", duration: 10, expected_credits: 3 })).s === 400);
-  ok("too many credits: 402 with the price", /needs 270/.test((await api(key, "POST", "/generations", { model: "pro", prompt: "a fox", duration: 30 })).d.error || ""));
+  { const t = await api(key, "POST", "/generations", { model: "pro", prompt: "a fox", duration: 30 }); ok("too many credits: 402 with the price", /needs 270/.test(t.d.error || ""), { s: t.s, d: t.d }); }
   r = await api(key, "POST", "/generations", { model: "studio", prompt: "A red fox in snow", duration: 10, ratio: "9:16", request_key: "order-1" });
   const g = r.d;
+  ok("the generation shows the quality as customers see it ('1080p')", g.quality === "1080p", g.quality);
+  ok("creating with the internal name '720p' is refused", (await api(key, "POST", "/generations", { model: "studio", prompt: "x", duration: 5, quality: "720p" })).s === 400);
   ok("create: 201, queued, 10 credits, our id", r.s === 201 && g.id?.startsWith("vid_") && ["queued", "processing"].includes(g.status) && g.credits === 10 && g.ratio === "9:16" && g.type === "video", r.d);
   ok("no provider details in the answer", !LEAK.test(JSON.stringify(g)), JSON.stringify(g).match(LEAK));
   r = await api(key, "POST", "/generations", { model: "studio", prompt: "A red fox in snow", duration: 10, ratio: "9:16", request_key: "order-1" });
@@ -120,6 +129,15 @@ const LEAK = /beatapi|kie\.ai|kie_|muse|redpanda|creditsConsumed|taskId|apiKeyId
   r = await fetch(B + "/docs");
   const html = await r.text();
   ok("the docs page is public and names no provider", r.status === 200 && /Build with Graphico AI Labs/.test(html) && !/beatapi|kie\.ai|muse|redpanda/i.test(html));
+  const pres = [...html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => m[1]);
+  ok("docs: no copy block mixes a command with its answer", pres.length > 10 && !pres.some((c) => /curl /.test(c) && /^\{/m.test(c)));
+  ok("docs: every create example sends a request_key (helpers add it; cURL shows it)", /request_key: requestKey/.test(html) && /"request_key": request_key/.test(html) && !pres.some((c) => /curl -X POST[^]*\/generations/.test(c) && !/request_key/.test(c)));
+  ok("docs: success is never judged by the error field (Python)", !/"error" in gen/.test(html));
+  ok("docs: video, image, music and voice examples", ["ex-video", "ex-image", "ex-music", "ex-voice"].every((id) => html.includes(`id="${id}"`)));
+  { const { modelView } = require("../src/routes/api");
+    const flat = modelView({ id: "t", name: "T", kind: "video", qualities: [{ id: "720p", rate: 30, flat: true }], ratios: [], duration: { min: 8, max: 8, fixed: true }, limits: {} });
+    const sec = modelView({ id: "t", name: "T", kind: "video", qualities: [{ id: "720p", rate: 3 }], ratios: [], duration: { min: 4, max: 30, default: 10 }, limits: {} });
+    ok("models: one-price-per-video models say unit 'generation', others 'second'", flat.pricing.unit === "generation" && flat.pricing.qualities[0].per === "generation" && sec.pricing.unit === "second", { flat: flat.pricing, sec: sec.pricing }); }
   ok("unknown API path: JSON 404", (await api(okey, "GET", "/nothing")).s === 404);
 
   console.log(bad ? bad + " FAILED" : "all API tests passed"); srv.kill(); process.exit(bad ? 1 : 0);
