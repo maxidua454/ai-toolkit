@@ -146,3 +146,9 @@ details[open] > .xmodel-sum::before { transform: rotate(45deg); }
 .key-tbl td small { display: block; margin-top: 2px; }
 .key-acts { white-space: nowrap; text-align: right; }
 .key-acts .btn + .btn { margin-left: 6px; }
+
+/* Payments → Coupons */
+.cp-packs { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.cp-pack { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+.cp-pack input { accent-color: var(--accent, #2563eb); }
+.pay-tabs button small { margin-left: 5px; opacity: .7; }

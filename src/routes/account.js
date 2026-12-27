@@ -55,6 +55,7 @@ router.get("/me", requireUser, wrap(async (req, res) => {
     creditsLeft: c?.left || 0, creditsState: !c ? "none" : c.expired ? "ended" : "active", // no end time: customers don't see one
     ...forPage(s, getRates()), site: s.site,
     hasApiKey: keys.some((k) => k.userId === req.user.id), // has an API key: the menu shows "API usage"
+    supportWhatsapp: s.home?.contactWhatsapp || "", // admin → Home page → Contact: the menu shows "WhatsApp support"
   });
 }));
 

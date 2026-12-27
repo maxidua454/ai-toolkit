@@ -55,7 +55,7 @@ async function recentOrders(n = 500) { return byIds((await cmd("ZREVRANGE", P + 
 async function userOrders(uid, n = 50) { return byIds((await cmd("ZREVRANGE", P + "uorders:" + uid, 0, n - 1)) || []); }
 
 // What a customer sees of their own order (no internal notes beyond the reason given to them)
-const customerView = (o) => ({ id: o.id, at: o.at, plan: o.plan.name, credits: o.plan.credits, amount: o.amount, method: o.method, reference: o.reference, status: o.status, reviewedAt: o.reviewedAt, reason: o.status === "rejected" ? o.note : "" });
+const customerView = (o) => ({ id: o.id, at: o.at, plan: o.plan.name, credits: o.plan.credits, amount: o.amount, method: o.method, reference: o.reference, status: o.status, reviewedAt: o.reviewedAt, reason: o.status === "rejected" ? o.note : "", coupon: o.coupon ? { code: o.coupon.code, offer: o.coupon.offer } : null });
 
 // The payment page for a signed-in customer: packs with their local prices, and only the methods switched on.
 function payInfo(s, user) {

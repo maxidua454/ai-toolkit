@@ -1,7 +1,7 @@
 // Page: Payments. Orders customers sent with a screenshot of their payment (check, approve or reject),
 // and the payment details customers see: Sri Lanka bank, India UPI (QR) + bank, others via WhatsApp,
 // with a local price (LKR / INR) for every pack. Credits are added by hand on the Users page.
-import { $, $$, esc, fmtDT, ago, C } from "../core/format.js";
+import { $, $$, esc, fmtDT, ago, C, toast } from "../core/format.js";
 import { state } from "../core/state.js";
 
 const pf = { tab: "orders", status: "pending", q: "" }; // filters, kept while the page refreshes
@@ -24,6 +24,7 @@ function ordersTab() {
         <dl class="order-facts">
           <dt>Customer</dt><dd><b>${esc(o.name)}</b> · ${esc(o.email)}${u ? ` · <button type="button" class="linkish" data-open-user="${o.userId}">open customer</button>` : ""}</dd>
           <dt>WhatsApp</dt><dd><a href="${esc(waLink(o.whatsapp, o))}" target="_blank" rel="noopener">${esc(o.whatsapp)}</a></dd>
+          ${o.coupon ? `<dt>Coupon</dt><dd><span class="pill ok">${esc(o.coupon.code)}</span> ${esc(o.coupon.offer)}${o.amount.list != null && o.amount.list !== o.amount.value ? ` · <span class="dim">price was ${amt({ amount: { ...o.amount, value: o.amount.list } })}</span>` : ""}${o.plan.listCredits ? ` · <span class="dim">pack has ${Number(o.plan.listCredits).toLocaleString()} credits</span>` : ""}</dd>` : ""}
           <dt>Paid by</dt><dd>${METHOD[o.method] || esc(o.method)}${o.reference ? ` · ref <span class="mono">${esc(o.reference)}</span>` : ""}</dd>
           <dt>Sent</dt><dd>${fmtDT(o.at)} <span class="dim">(${ago(o.at)})</span></dd>
           ${o.reviewedAt ? `<dt>${o.status === "approved" ? "Approved" : "Rejected"}</dt><dd>${fmtDT(o.reviewedAt)}${o.note ? ` · “${esc(o.note)}”` : ""}</dd>` : ""}
@@ -73,10 +74,67 @@ function detailsTab() {
     <div class="save-bar"><span class="unsaved">Unsaved changes</span><button class="btn primary" id="savePayments">Save changes</button></div>`;
 }
 
+
+// ── Coupons: codes customers type at checkout for a lower price or extra credits
+const TYPE = { percent: "% off the price", bonus: "% extra credits", credits: "extra credits" };
+const offer = (c) => c.type === "percent" ? `${c.value}% off` : c.type === "bonus" ? `+${c.value}% extra credits` : `+${Number(c.value).toLocaleString()} extra credits`;
+let editing = null; // code being changed, or null for a new one
+function couponsTab() {
+  const list = state.data.coupons || [], plans = (state.data.settings.home?.plans || []).filter((x) => x.name), orders = state.data.orders || [];
+  const used = (code) => orders.filter((o) => o.coupon?.code === code && o.status !== "rejected").length;
+  const e = list.find((c) => c.code === editing) || { type: "percent", packs: [], on: true };
+  const day = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : "");
+  const rows = list.map((c) => {
+    const n = used(c.code), ended = c.endsAt && Date.now() > c.endsAt, full = c.maxUses && n >= c.maxUses;
+    const st = !c.on ? ["bad", "Off"] : ended ? ["warn", "Expired"] : full ? ["warn", "Used up"] : ["ok", "Working"];
+    return `<tr data-coupon="${esc(c.code)}">
+      <td><b class="mono">${esc(c.code)}</b>${c.name ? `<br><small class="dim">${esc(c.name)}</small>` : ""}</td>
+      <td>${esc(offer(c))}</td>
+      <td>${c.packs.length ? esc(c.packs.join(", ")) : '<span class="dim">All packs</span>'}</td>
+      <td class="num">${n}${c.maxUses ? ` / ${c.maxUses}` : ""}${c.oncePerCustomer ? '<br><small class="dim">once per customer</small>' : ""}</td>
+      <td>${c.endsAt ? esc(fmtDT(c.endsAt)) : '<span class="dim">No end</span>'}</td>
+      <td><span class="pill ${st[0]}">${st[1]}</span></td>
+      <td><div class="row-actions"><button class="btn sm" data-cp-on="${c.on ? 0 : 1}">${c.on ? "Switch off" : "Switch on"}</button><button class="btn sm ghost" data-cp-edit>Change</button><button class="btn sm danger-ghost" data-cp-del>Delete</button></div></td></tr>`;
+  }).join("");
+  return `<section class="panel"><div class="panel-head"><div><h3>${editing ? `Change coupon ${esc(editing)}` : "Make a coupon"}</h3><p>Customers type the code at checkout. The price or credits change before they pay, and the order shows the coupon so you know how many credits to add.</p></div></div>
+      <div class="form-grid">
+        <div class="form-row"><label>Code</label><input class="field mono" id="cpCode" maxlength="30" placeholder="e.g. NEWYEAR20" value="${esc(e.code || "")}"></div>
+        <div class="form-row"><label>Name customers see (optional)</label><input class="field" id="cpName" maxlength="80" placeholder="e.g. New Year offer" value="${esc(e.name || "")}"></div>
+        <div class="form-row"><label>What it gives</label><select class="field" id="cpType">${Object.entries(TYPE).map(([k, l]) => `<option value="${k}"${e.type === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="form-row"><label>How much</label><input class="field" id="cpValue" type="number" min="0" step="any" placeholder="e.g. 20" value="${e.value ?? ""}"></div>
+        <div class="form-row"><label>Total uses <small class="dim">(empty = no limit)</small></label><input class="field" id="cpMax" type="number" min="1" step="1" placeholder="no limit" value="${e.maxUses ?? ""}"></div>
+        <div class="form-row"><label>Last day <small class="dim">(empty = no end)</small></label><input class="field" id="cpEnds" type="date" value="${day(e.endsAt)}"></div>
+        <div class="form-row wide"><label>Packs <small class="dim">(none ticked = every pack)</small></label><div class="cp-packs">${plans.map((p) => `<label class="cp-pack"><input type="checkbox" data-cp-pack="${esc(p.name)}"${e.packs.includes(p.name) ? " checked" : ""}> ${esc(p.name)} <small class="dim">${esc(p.credits)} cr · ${esc(p.price)}</small></label>`).join("")}</div></div>
+        <div class="form-row wide"><label class="cp-pack"><input type="checkbox" id="cpOnce"${e.oncePerCustomer ? " checked" : ""}> Each customer can use it only once</label></div>
+      </div>
+      <div class="order-actions"><button class="btn primary" id="cpSave">${editing ? "Save changes" : "Make coupon"}</button>${editing ? '<button class="btn ghost" id="cpCancel">Cancel</button>' : ""}</div></section>
+    <section class="panel"><div class="panel-head"><div><h3>Your coupons</h3><p>"Used" counts orders sent with the code (rejected ones don't count).</p></div></div>
+      ${list.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Code</th><th>Offer</th><th>Packs</th><th class="num">Used</th><th>Ends</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-panel dim">No coupons yet.</div>'}</section>`;
+}
+function readCoupon() {
+  const d = $("#cpEnds").value; // the end of that day, local time
+  return { editing, code: $("#cpCode").value, name: $("#cpName").value, type: $("#cpType").value, value: $("#cpValue").value, maxUses: $("#cpMax").value,
+    endsAt: d ? new Date(d + "T23:59:59").getTime() : "", oncePerCustomer: $("#cpOnce").checked,
+    packs: $$("[data-cp-pack]").filter((x) => x.checked).map((x) => x.dataset.cpPack),
+    on: editing ? (state.data.coupons || []).find((c) => c.code === editing)?.on : true };
+}
+document.addEventListener("click", async (ev) => {
+  if (pf.tab !== "coupons" || !ev.target.closest("#page")) return;
+  const t = ev.target.closest("button"); if (!t) return;
+  const run = async (fn, ok) => { t.disabled = true; try { state.data = await fn(); toast(ok, "ok"); redraw(); } catch (err) { toast(err.message, "err"); t.disabled = false; } };
+  if (t.id === "cpSave") return run(() => state.api.call("POST", "/coupons", readCoupon()), editing ? "Coupon saved" : "Coupon made").then(() => { if (!t.disabled) return; });
+  if (t.id === "cpCancel") { editing = null; return redraw(); }
+  const row = t.closest("tr[data-coupon]"); if (!row) return;
+  const code = row.dataset.coupon;
+  if (t.matches("[data-cp-edit]")) { editing = code; redraw(); return window.scrollTo({ top: 0, behavior: "smooth" }); }
+  if (t.matches("[data-cp-on]")) return run(() => state.api.call("POST", `/coupons/${encodeURIComponent(code)}/on`, { on: t.dataset.cpOn === "1" }), t.dataset.cpOn === "1" ? "Coupon on" : "Coupon off");
+  if (t.matches("[data-cp-del]")) { if (!confirm(`Delete coupon ${code}? Orders that used it keep their record.`)) return; if (editing === code) editing = null; return run(() => state.api.call("DELETE", `/coupons/${encodeURIComponent(code)}`), "Coupon deleted"); }
+});
+
 function renderPayments() {
   const n = pendingCount();
-  return `<div class="pay-tabs seg" data-ptab><button class="${pf.tab === "orders" ? "is-on" : ""}" data-v="orders">Orders${n ? ` <span class="nav-count">${n}</span>` : ""}</button><button class="${pf.tab === "details" ? "is-on" : ""}" data-v="details">Payment details & prices</button></div>
-    ${pf.tab === "orders" ? ordersTab() : detailsTab()}`;
+  return `<div class="pay-tabs seg" data-ptab><button class="${pf.tab === "orders" ? "is-on" : ""}" data-v="orders">Orders${n ? ` <span class="nav-count">${n}</span>` : ""}</button><button class="${pf.tab === "details" ? "is-on" : ""}" data-v="details">Payment details & prices</button><button class="${pf.tab === "coupons" ? "is-on" : ""}" data-v="coupons">Coupons${(state.data.coupons || []).length ? ` <small>${state.data.coupons.length}</small>` : ""}</button></div>
+    ${pf.tab === "orders" ? ordersTab() : pf.tab === "coupons" ? couponsTab() : detailsTab()}`;
 }
 function readPayments() {
   const out = { lk: {}, in: {}, other: {}, prices: {} };

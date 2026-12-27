@@ -10,6 +10,10 @@ import { setFilter } from "./gallery.js";
 import { ordersHTML } from "./checkout.js";
 
 const I = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const WA_PATH = "M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35M12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41";
+const waIcon = (w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="#25D366" aria-hidden="true"><path d="${WA_PATH}"/></svg>`;
+// WhatsApp support link (number from admin → Home page → Contact), with a ready first message
+const waHref = () => { const n = String(state.me?.supportWhatsapp || ""); if (/^https?:\/\//i.test(n)) return n; const d = n.replace(/\D/g, ""); return d ? `https://wa.me/${d}?text=${encodeURIComponent(`Hi, I need help with my account (${state.me?.email || ""})`)}` : ""; };
 const ICO = {
   create: I('<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'),
   gallery: I('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
@@ -38,6 +42,7 @@ nav.innerHTML = `<div class="side-backdrop" data-nav-close></div>
       <button type="button" data-go="purchases">${ICO.receipt}<span>Purchases</span></button>
       <button type="button" data-go="api" data-api-only hidden>${ICO.api}<span>API usage</span></button>
       <button type="button" data-go="settings">${ICO.settings}<span>Settings</span></button>
+      <a class="side-wa" data-wa-only hidden target="_blank" rel="noopener">${waIcon()}<span>WhatsApp support</span></a>
     </nav>
     <div class="side-foot">
       <a class="side-plans" href="/?home#pricing">${ICO.coins}<span>See plans &amp; packs</span></a>
@@ -60,7 +65,10 @@ function fillNav() {
   syncApi();
 }
 // "API usage" shows only for a customer with an API key
-function syncApi() { document.querySelectorAll("[data-api-only]").forEach((el) => { el.hidden = !state.me?.hasApiKey; }); }
+function syncApi() {
+  document.querySelectorAll("[data-api-only]").forEach((el) => { el.hidden = !state.me?.hasApiKey; });
+  const wa = waHref(); document.querySelectorAll("[data-wa-only]").forEach((el) => { el.hidden = !wa; if (wa) el.href = wa; });
+}
 document.addEventListener("click", syncApi, true); // before the account menu opens
 function openNav() { fillNav(); nav.hidden = false; document.body.classList.add("hist-open"); requestAnimationFrame(() => nav.classList.add("is-open")); setTimeout(() => nav.querySelector(".side-links button")?.focus({ preventScroll: true }), 80); }
 function closeNav() { nav.classList.remove("is-open"); document.body.classList.remove("hist-open"); setTimeout(() => { nav.hidden = true; }, 200); }
@@ -83,7 +91,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!nav
 $("#signOut").insertAdjacentHTML("beforebegin", `<button class="account-item" type="button" data-acc="settings">${ICO.settings.replace(/18/g, "15")}Settings</button>
   <button class="account-item" type="button" data-acc="purchases">${ICO.receipt.replace(/18/g, "15")}Purchases</button>
   <button class="account-item" type="button" data-acc="api" data-api-only hidden>${ICO.api.replace(/18/g, "15")}API usage</button>
-  <a class="account-item" href="/?home#pricing">${ICO.coins.replace(/18/g, "15")}Buy credits</a>`);
+  <a class="account-item" href="/?home#pricing">${ICO.coins.replace(/18/g, "15")}Buy credits</a>
+  <a class="account-item" data-wa-only hidden target="_blank" rel="noopener">${waIcon(15)}WhatsApp support</a>`);
 $("#accountMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-acc]"); if (!b) return; $("#accountMenu").hidden = true; openPanel(b.dataset.acc); });
 
 // ── side panel: Settings / Purchases ──

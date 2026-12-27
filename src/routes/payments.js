@@ -9,6 +9,7 @@ const { settings } = require("../services/settings");
 const { changeUser } = require("../services/users");
 const { audit } = require("../services/audit");
 const pay = require("../services/payments");
+const coupons = require("../services/coupons");
 
 const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp"], PROOF_MAX = 2_500_000; // bytes, after the page shrinks the picture
 const MAX_PENDING = 5;
@@ -27,6 +28,23 @@ router.get("/pay/orders", requireUser, wrap(async (req, res) => {
   res.json({ items: (await pay.userOrders(req.user.id)).map(pay.customerView) });
 }));
 
+// Check a coupon code on a pack: what it gives, before paying
+router.post("/pay/coupon", requireUser, wrap(async (req, res) => {
+  rateLimit("paycoupon:" + req.user.id, 30); // guesses
+  const b = req.body || {}, info = pay.payInfo(await settings(), req.user);
+  const plan = info.plans.find((p) => p.name === String(b.plan || ""));
+  if (!plan) throw httpErr(400, "Pick a pack");
+  const c = await coupons.check(b.code, { userId: req.user.id, planName: plan.name });
+  const usdNum = Number(String(plan.price || "").replace(/[^\d.]/g, "")) || null;
+  const usd = usdNum == null ? null : coupons.apply(c, plan, usdNum, true).value;
+  res.json({
+    code: c.code, name: c.name, offer: coupons.offerText(c), type: c.type,
+    credits: coupons.apply(c, plan, null).credits,
+    lkr: plan.lkr ? coupons.apply(c, plan, plan.lkr).value : "", inr: plan.inr ? coupons.apply(c, plan, plan.inr).value : "",
+    usd: usd == null ? "" : "$" + usd.toFixed(2).replace(/\.00$/, ""),
+  });
+}));
+
 // A new order: the pack, how they paid, their WhatsApp number and the screenshot (a data: URL)
 router.post("/pay/orders", requireUser, wrap(async (req, res) => {
   rateLimit("paytry:" + req.user.id, 40); // tries, mistakes included
@@ -35,8 +53,12 @@ router.post("/pay/orders", requireUser, wrap(async (req, res) => {
   if (!plan) throw httpErr(400, "Pick a pack");
   const method = String(b.method || "");
   if (!["lk", "in"].includes(method) || !info.methods[method]) throw httpErr(400, "Pick how you paid");
-  const currency = method === "lk" ? "LKR" : "INR", value = method === "lk" ? plan.lkr : plan.inr;
-  if (!value) throw httpErr(400, `This pack has no ${currency} price yet. Please contact us`);
+  const currency = method === "lk" ? "LKR" : "INR", listValue = method === "lk" ? plan.lkr : plan.inr;
+  if (!listValue) throw httpErr(400, `This pack has no ${currency} price yet. Please contact us`);
+  // a coupon: checked again here (never trusted from the page), then applied to the price / credits
+  const c = String(b.coupon || "").trim() ? await coupons.check(b.coupon, { userId: req.user.id, planName: plan.name }) : null;
+  const got = c ? coupons.apply(c, plan, listValue) : { credits: plan.credits, value: listValue };
+  const value = got.value;
   const whatsapp = phone(b.whatsapp);
   if (!whatsapp) throw httpErr(400, "Enter your WhatsApp number with the country code, e.g. +94 77 123 4567");
   const m = String(b.proof || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
@@ -49,13 +71,14 @@ router.post("/pay/orders", requireUser, wrap(async (req, res) => {
   rateLimit("payorder:" + req.user.id, 10); // payments actually sent, per 10 minutes
   const o = {
     id: "ord_" + crypto.randomBytes(6).toString("hex"), at: now(), userId: req.user.id, name: req.user.name, email: req.user.email, whatsapp,
-    plan: { name: plan.name, price: plan.price, credits: plan.credits }, method, amount: { currency, value },
+    plan: { name: plan.name, price: plan.price, credits: got.credits, ...(c ? { listCredits: plan.credits } : {}) }, method, amount: { currency, value, ...(c ? { list: listValue } : {}) },
+    ...(c ? { coupon: { code: c.code, name: c.name, type: c.type, value: c.value, offer: coupons.offerText(c) } } : {}),
     reference: String(b.reference || "").trim().slice(0, 80), customerNote: String(b.note || "").trim().slice(0, 500),
     status: "pending", reviewedAt: null, note: "",
   };
   await pay.saveOrder(o, { mime: m[1], data: m[2], size: buf.length });
   if (whatsapp !== req.user.whatsapp) await changeUser(req.user.id, (u) => { u.whatsapp = whatsapp; });
-  await audit("payments", "Payment sent for review", req.user.name, `${plan.name} · ${currency} ${value.toLocaleString("en-US")} · ${method === "lk" ? "Sri Lanka bank" : "India UPI/bank"}${o.reference ? ` · ref ${o.reference}` : ""}`);
+  await audit("payments", "Payment sent for review", req.user.name, `${plan.name} · ${currency} ${value.toLocaleString("en-US")} · ${method === "lk" ? "Sri Lanka bank" : "India UPI/bank"}${c ? ` · coupon ${c.code}` : ""}${o.reference ? ` · ref ${o.reference}` : ""}`);
   res.json({ ok: true, order: pay.customerView(o) });
 }));
 

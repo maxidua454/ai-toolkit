@@ -29,7 +29,7 @@ sheet.innerHTML = `<div class="hist-backdrop" data-pclose></div>
   </aside>`;
 document.body.appendChild(sheet);
 
-let info = null, pick = { plan: null, method: null, proof: null, proofName: "" };
+let info = null, pick = { plan: null, method: null, proof: null, proofName: "", coupon: null }; // coupon: the server's answer for this pack
 function close() { sheet.classList.remove("is-open"); document.body.classList.remove("hist-open"); setTimeout(() => { sheet.hidden = true; }, 220); }
 sheet.addEventListener("click", (e) => { if (e.target.closest("[data-pclose]")) close(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden && !e.defaultPrevented) close(); });
@@ -45,6 +45,7 @@ async function openCheckout(planName) {
   if (!ms.includes(pick.method)) pick.method = ms[0] || null;
   pick.proof = null; pick.proofName = "";
   render();
+  if (pick.coupon) applyCoupon(pick.coupon.code, true); // check it again on this pack
 }
 
 function row(label, value, copy = true) {
@@ -54,17 +55,18 @@ function row(label, value, copy = true) {
 function howToPay(plan) {
   const m = pick.method, d = info.methods[m];
   if (m === "other") {
-    const msg = `Hi! I'd like to buy the ${plan.name} pack (${fmtN(plan.credits)} credits, ${plan.price}). My account email: ${info.email}`;
+    const cp = pick.coupon, msg = cp ? `Hi! I'd like to buy the ${plan.name} pack with coupon ${cp.code} (${cp.offer}): ${fmtN(cp.credits)} credits for ${cp.usd || plan.price}. My account email: ${info.email}` : `Hi! I'd like to buy the ${plan.name} pack (${fmtN(plan.credits)} credits, ${plan.price}). My account email: ${info.email}`;
     const wa = `https://wa.me/${String(d.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
     return `<div class="pay-step"><div class="pay-num">3</div><div class="pay-step-in"><h3>Message us on WhatsApp</h3>
       <p class="set-note">${esc(d.note || "We'll send you a PayPal or other payment link and add your credits once it's paid.")}</p>
       <a class="pay-wa" href="${esc(wa)}" target="_blank" rel="noopener">${ICO.wa}<span>Chat on WhatsApp</span></a>
-      <p class="set-note">Your message already says the pack and your account email.</p></div></div>`;
+      <p class="set-note">Your message already says the pack${pick.coupon ? ", your coupon" : ""} and your account email.</p></div></div>`;
   }
-  const value = m === "lk" ? plan.lkr : plan.inr;
-  if (!value) return `<div class="pay-step"><div class="pay-num">3</div><div class="pay-step-in"><h3>Pay</h3><p class="set-note">This pack has no ${CUR[m][0]} price yet. Please pick another pack or contact us.</p></div></div>`;
+  const listValue = m === "lk" ? plan.lkr : plan.inr, cpv = pick.coupon ? pick.coupon[m === "lk" ? "lkr" : "inr"] : null;
+  const value = cpv !== null && cpv !== undefined && cpv !== "" ? cpv : listValue;
+  if (!listValue) return `<div class="pay-step"><div class="pay-num">3</div><div class="pay-step-in"><h3>Pay</h3><p class="set-note">This pack has no ${CUR[m][0]} price yet. Please pick another pack or contact us.</p></div></div>`;
   const amount = amountText(m, value);
-  let body = `<div class="pay-amount"><span>Send exactly</span><b>${amount}</b><button type="button" class="pay-copy" data-copy="${esc(String(value))}" aria-label="Copy the amount">${ICO.copy}</button></div>`;
+  let body = `<div class="pay-amount"><span>Send exactly</span><b>${amount}</b>${value !== listValue ? `<s class="pay-was">${amountText(m, listValue)}</s>` : ""}<button type="button" class="pay-copy" data-copy="${esc(String(value))}" aria-label="Copy the amount">${ICO.copy}</button></div>`;
   if (m === "in") {
     const upi = d.upiId ? `upi://pay?pa=${encodeURIComponent(d.upiId)}${d.payeeName ? `&pn=${encodeURIComponent(d.payeeName)}` : ""}&am=${encodeURIComponent(value)}&cu=INR&tn=${encodeURIComponent(plan.name + " pack")}` : "";
     if (d.qr || d.upiId) body += `<div class="pay-upi">${d.qr ? `<img src="${C.apiBase}/pay/qr?v=${d.qrAt || ""}" alt="UPI QR code" class="pay-qr">` : ""}
@@ -99,7 +101,8 @@ function render() {
   body.innerHTML = `
     <div class="pay-step"><div class="pay-num">1</div><div class="pay-step-in"><h3>Choose a pack</h3>
       <div class="pay-plans">${info.plans.map((p) => `<button type="button" class="pay-plan${p.name === plan.name ? " on" : ""}" data-plan="${esc(p.name)}" aria-pressed="${p.name === plan.name}">
-        <b>${esc(p.name)}</b><span>${fmtN(p.credits)} credits</span>${localPrice(p) ? `<em>${esc(localPrice(p))}</em>` : `<em class="na">Not available</em>`}${p.badge ? `<i>${esc(p.badge)}</i>` : ""}</button>`).join("")}</div></div></div>
+        <b>${esc(p.name)}</b><span>${fmtN(p.credits)} credits</span>${localPrice(p) ? `<em>${esc(localPrice(p))}</em>` : `<em class="na">Not available</em>`}${p.badge ? `<i>${esc(p.badge)}</i>` : ""}</button>`).join("")}</div>
+      ${couponBox(plan)}</div></div>
     <div class="pay-step"><div class="pay-num">2</div><div class="pay-step-in"><h3>Where are you paying from?</h3>
       <div class="pay-countries">${ms.map((k) => `<button type="button" class="pay-country${k === pick.method ? " on" : ""}" data-method="${k}" aria-pressed="${k === pick.method}"><span class="flag fl-${k}">${COUNTRY[k][0]}</span><b>${COUNTRY[k][1]}</b><small>${COUNTRY[k][2]}</small></button>`).join("")}</div></div></div>
     ${howToPay(plan)}
@@ -107,11 +110,31 @@ function render() {
   loadMine();
 }
 
+// ── coupon code: checked by the server on the chosen pack; the price and credits below follow it
+function couponBox(plan) {
+  const c = pick.coupon;
+  if (c) return `<div class="pay-coupon on"><span class="pc-tag">${esc(c.code)}</span><div><b>${esc(c.offer)}${c.name ? ` · ${esc(c.name)}` : ""}</b><small>${esc(plan.name)}: ${fmtN(c.credits)} credits${c.credits !== plan.credits ? ` <s>${fmtN(plan.credits)}</s>` : ""}</small></div><button type="button" class="pc-x" data-coupon-off>Remove</button></div>`;
+  return `<form class="pay-coupon" id="payCoupon" novalidate><input id="payCode" maxlength="30" placeholder="Have a coupon code?" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit" class="pc-apply">Apply</button><span class="set-msg" id="payCodeMsg" role="status"></span></form>`;
+}
+async function applyCoupon(code, quiet = false) {
+  code = String(code || "").trim(); if (!code) return;
+  const msg = $("#payCodeMsg"), btn = sheet.querySelector(".pc-apply");
+  if (btn) btn.disabled = true;
+  try { pick.coupon = await sendJSON("POST", "/pay/coupon", { code, plan: pick.plan }); keepAndRender(); if (!quiet) toast("Coupon applied", "ok"); }
+  catch (err) {
+    const was = pick.coupon; pick.coupon = null;
+    if (was) { keepAndRender(); toast(`Coupon ${was.code} removed: ${err.message}`, "err"); }
+    else if (msg) { msg.textContent = err.message || "This coupon code isn't valid"; msg.className = "set-msg err"; if (btn) btn.disabled = false; }
+  }
+}
+sheet.addEventListener("submit", (e) => { if (e.target.id !== "payCoupon") return; e.preventDefault(); applyCoupon($("#payCode").value); });
+
 // copy buttons
 sheet.addEventListener("click", async (e) => {
   const c = e.target.closest("[data-copy]");
   if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.innerHTML = ICO.check; c.classList.add("done"); setTimeout(() => { c.innerHTML = ICO.copy; c.classList.remove("done"); }, 1400); } catch { toast("Couldn't copy", "err"); } return; }
-  const p = e.target.closest("[data-plan]"); if (p) { pick.plan = p.dataset.plan; return keepAndRender(); }
+  if (e.target.closest("[data-coupon-off]")) { pick.coupon = null; return keepAndRender(); }
+  const p = e.target.closest("[data-plan]"); if (p) { pick.plan = p.dataset.plan; keepAndRender(); if (pick.coupon) applyCoupon(pick.coupon.code, true); return; }
   const m = e.target.closest("[data-method]"); if (m) { pick.method = m.dataset.method; return keepAndRender(); }
 });
 // re-render without losing what was typed
@@ -159,11 +182,11 @@ sheet.addEventListener("submit", async (e) => {
   if (!/^\+?[\d\s()-]{8,20}$/.test(wa)) return bad("Enter your WhatsApp number with the country code");
   btn.disabled = true; btn.textContent = "Sending…"; msg.textContent = ""; msg.className = "set-msg";
   try {
-    const r = await sendJSON("POST", "/pay/orders", { plan: pick.plan, method: pick.method, whatsapp: wa, reference: $("#payRef").value.trim(), proof: pick.proof });
-    info.whatsapp = wa; pick.proof = null;
+    const r = await sendJSON("POST", "/pay/orders", { plan: pick.plan, method: pick.method, whatsapp: wa, reference: $("#payRef").value.trim(), proof: pick.proof, coupon: pick.coupon?.code || "" });
+    info.whatsapp = wa; pick.proof = null; pick.coupon = null;
     $("#payBody").innerHTML = `<div class="pay-done"><div class="pay-done-ico">${ICO.check.replace(/14/g, "30")}</div>
       <h3>Thanks! We got your payment proof</h3>
-      <p>${esc(r.order.plan)} pack · ${fmtN(r.order.credits)} credits · ${amountText(r.order.method, r.order.amount.value)}</p>
+      <p>${esc(r.order.plan)} pack · ${fmtN(r.order.credits)} credits · ${amountText(r.order.method, r.order.amount.value)}${r.order.coupon ? ` · coupon ${esc(r.order.coupon.code)}` : ""}</p>
       <p class="set-note">We'll check it and add your credits, usually within a few hours. You can see its status below and under Purchases.</p>
       <button type="button" class="set-btn ghost" data-pclose>Back to creating</button></div><div class="pay-mine" id="payMine"></div>`;
     loadMine();
@@ -175,7 +198,7 @@ function ordersHTML(items) {
   const day = (ms) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   return items.map((o) => { const [cls, word] = STATUS[o.status] || STATUS.pending; return `<div class="pay-order">
     <div class="po-top"><b>${esc(o.plan)} · ${fmtN(o.credits)} credits</b><span class="po-st ${cls}">${word}</span></div>
-    <div class="po-sub">${CUR[o.method] ? amountText(o.method, o.amount.value) : ""} · sent ${esc(day(o.at))}${o.reference ? ` · ref ${esc(o.reference)}` : ""}</div>
+    <div class="po-sub">${CUR[o.method] ? amountText(o.method, o.amount.value) : ""} · sent ${esc(day(o.at))}${o.coupon ? ` · coupon ${esc(o.coupon.code)}` : ""}${o.reference ? ` · ref ${esc(o.reference)}` : ""}</div>
     ${o.status === "rejected" && o.reason ? `<div class="po-reason">${esc(o.reason)}</div>` : ""}</div>`; }).join("");
 }
 async function loadMine() {
