@@ -41,6 +41,7 @@ document.addEventListener("click", async (e) => {
   if (seg) {
     const which = seg.parentElement.dataset.seg, v = seg.dataset.v;
     if (which === "vrange") { state.vf.range = v; $$("button", seg.parentElement).forEach((b) => b.classList.toggle("is-on", b === seg)); updateVideoTable(); }
+    if (which === "ukind") { state.uf.kind = v; $$("button", seg.parentElement).forEach((b) => b.classList.toggle("is-on", b === seg)); $("#uTable").innerHTML = usersTable(filteredUsers()); }
     if (which === "ustatus") { state.uf.status = v; $$("button", seg.parentElement).forEach((b) => b.classList.toggle("is-on", b === seg)); $("#uTable").innerHTML = usersTable(filteredUsers()); }
     if (which === "atype") { state.af.type = v; rerender(); }
     if (which === "anrange") { state.an.days = Number(v); state.an.error = null; rerender(); }

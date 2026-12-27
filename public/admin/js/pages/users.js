@@ -4,9 +4,13 @@ import { state, stats, userStats } from "../core/state.js";
 import { charts } from "../ui/charts.js";
 import { userCell, tile } from "../ui/parts.js";
 
+// Paid = at least one sale with money (free/test credits at $0 don't count).
+const paidIds = () => new Set((state.data.sales || []).filter((x) => Number(x.usd) > 0).map((x) => x.userId));
 function filteredUsers() {
-  const q = state.uf.q.trim().toLowerCase();
-  return state.data.users.filter((u) => (state.uf.status === "all" || u.status === state.uf.status) && (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)));
+  const q = state.uf.q.trim().toLowerCase(), kind = state.uf.kind || "all", paid = kind === "paid" ? paidIds() : null;
+  return state.data.users.filter((u) => (state.uf.status === "all" || u.status === state.uf.status)
+    && (kind === "all" || (kind === "paid" ? paid.has(u.id) : hasCredits(u)))
+    && (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)));
 }
 function usersTable(list) {
   if (!list.length) return `<div class="table-wrap"><table class="tbl"><tbody><tr class="empty-row"><td>No users match.</td></tr></tbody></table></div>`;
@@ -38,6 +42,7 @@ function renderUsers() {
     </div>
     <div class="toolbar">
       <label class="search-field">${ICONS.search}<input class="field" id="uSearch" placeholder="Search name or email" value="${esc(state.uf.q)}"></label>
+      <div class="seg" data-seg="ukind">${[["all", "Everyone"], ["paid", `Paid (${paidIds().size})`], ["credits", `Has credits (${d.users.filter(hasCredits).length})`]].map(([k, l]) => `<button data-v="${k}" class="${(state.uf.kind || "all") === k ? "is-on" : ""}">${l}</button>`).join("")}</div>
       <div class="seg" data-seg="ustatus">${[["all", "All"], ["active", "Active"], ["blocked", "Blocked"]].map(([k, l]) => `<button data-v="${k}" class="${state.uf.status === k ? "is-on" : ""}">${l}</button>`).join("")}</div>
     </div>
     <div id="uTable">${usersTable(filteredUsers())}</div>`;

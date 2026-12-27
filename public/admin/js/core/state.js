@@ -7,7 +7,7 @@ import { getPlan } from "../ui/parts.js";
 const state = {
   api: httpApi, data: null, page: "overview",
   vf: { range: "7d", status: "all", user: "all", q: "" },
-  uf: { q: "", status: "all" },
+  uf: { q: "", status: "all", kind: "all" },
   af: { type: "all" },
   an: { days: 7, data: null, error: null },
   chartTables: {},
