@@ -45,6 +45,7 @@ const httpApi = {
   downloadHref(v) { return `${C.apiBase}/videos/${encodeURIComponent(v.id)}/download`; },
   async history() { return getJSON("/history"); },
   remove(id) { return sendJSON("DELETE", `/videos/${encodeURIComponent(id)}`); },
+  references(id) { return getJSON(`/videos/${encodeURIComponent(id)}/references`); },
 };
 // Repeats a call after connection problems or while the server restarts.
 // Clear answers from our server (wrong password, no credits left, paused…) are never repeated.

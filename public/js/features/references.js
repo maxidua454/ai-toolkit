@@ -160,4 +160,17 @@ els.prompt.addEventListener("paste", (e) => {
   if (files.length) { e.preventDefault(); addFiles(files); }
 });
 
-export { refIssue, thumbHTML, renderRefs };
+// "Reuse prompt": put an earlier generation's files back, already uploaded, in their old order
+// (so @Image1, @Image2… in the reused prompt still point at the same files).
+function loadRefs(saved) {
+  for (const k of KINDS) {
+    for (const r of state.refs[k]) if (r.previewUrl?.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(r.previewUrl), 2000);
+    state.refs[k] = (saved[k] || []).map((x, i) => ({
+      id: uid(), kind: k, name: `${LABEL[k]} ${i + 1}`, size: x.size || 0, type: x.type || "", seconds: x.seconds ?? null,
+      previewUrl: x.url, url: x.url, status: "ready", progress: 1, duration: x.seconds ?? null, error: null,
+    }));
+  }
+  renderRefs(); syncPrompt(); updateHint();
+}
+
+export { refIssue, thumbHTML, renderRefs, loadRefs };

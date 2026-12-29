@@ -81,7 +81,7 @@
       ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "auto",
       duration: null,
       transparent: true, // can make a transparent background
-      limits: { images: 16, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      limits: { images: 10, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 0, billInputVideo: false, canContinue: false,
     },
@@ -93,7 +93,7 @@
       ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "auto",
       duration: null,
       transparent: true, // can make a transparent background
-      limits: { images: 16, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      limits: { images: 10, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 0, billInputVideo: false, canContinue: false,
     },
@@ -105,7 +105,7 @@
       ratios: ratios("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"), defaultRatio: "auto",
       duration: null,
       transparent: true, // can make a transparent background
-      limits: { images: 16, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
+      limits: { images: 10, videos: 0, audios: 0, imageBytes: 30_000_000, videoBytes: 0, audioBytes: 0, audioTotalBytes: 0 },
       types: { image: IMAGE, video: [], audio: [] },
       perImage: 0, billInputVideo: false, canContinue: false,
     },

@@ -47,6 +47,25 @@ router.get("/history", requireUser, wrap(async (req, res) => {
 
 // The customer deletes one from their page. It is only hidden from them: admin keeps the record
 // (who made it, credits, cost) as proof. A running one can't be deleted: its credits are still on hold.
+// "Reuse prompt": the reference files of an earlier generation, for attaching them again.
+// Only files this customer uploaded that are still kept (24 hours); the rest are counted as expired.
+router.get("/videos/:id/references", requireUser, wrap(async (req, res) => {
+  const v = await store.getVideo(req.params.id);
+  if (!v || v.userId !== req.user.id || v.deletedByUser) throw httpErr(404, "Not found");
+  const r = v.references || {}, out = { image: [], video: [], audio: [] };
+  let expired = 0;
+  for (const [k, list] of [["image", r.images], ["video", r.videos], ["audio", r.audios]]) {
+    const urls = (Array.isArray(list) ? list : []).filter((u) => typeof u === "string");
+    const info = urls.length ? await store.getUploads(urls) : [];
+    urls.forEach((u, i) => {
+      const x = info[i];
+      if (!x || x.userId !== req.user.id) { expired++; return; }
+      out[k].push({ url: hide(u), size: x.size, type: x.mime || "", seconds: x.seconds ?? null });
+    });
+  }
+  res.json({ ...out, expired });
+}));
+
 router.delete("/videos/:id", requireUser, wrap(async (req, res) => {
   const v = await store.getVideo(req.params.id);
   if (!v || v.userId !== req.user.id || v.deletedByUser) throw httpErr(404, "Not found");

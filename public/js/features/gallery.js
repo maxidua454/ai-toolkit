@@ -5,6 +5,7 @@ import { syncPrompt } from "./prompt.js";
 import { setModel, setRatio, setDuration, setContinue } from "./options.js";
 import { modalId, openModal, closeModal, renderModal } from "./details.js";
 import { refreshMe } from "./account.js";
+import { loadRefs } from "./references.js";
 
 // ═════════ Gallery ═════════
 function counts() {
@@ -262,7 +263,14 @@ function reuse(v) {
   setRatio(v.ratio);
   setDuration(v.duration > 0 ? v.duration : state.duration);
   syncPrompt(); els.prompt.focus();
-  toast("Prompt and settings loaded");
+  const r = v.references || {}, had = ["images", "videos", "audios"].reduce((n, k) => n + (r[k]?.length || 0), 0);
+  if (!had) { loadRefs({}); return toast("Prompt and settings loaded"); }
+  toast("Loading your references…");
+  state.api.references(v.id).then((d) => {
+    if (d.expired) { loadRefs({}); return toast(`Prompt and settings loaded. The reference files expired (they're kept for 24 hours), so please add them again`, "warn"); }
+    loadRefs(d);
+    toast(`Prompt, settings and ${had} reference${had > 1 ? "s" : ""} loaded`, "ok");
+  }).catch(() => { loadRefs({}); toast("Prompt and settings loaded, but we couldn't load the references. Please add them again", "warn"); });
 }
 
 
