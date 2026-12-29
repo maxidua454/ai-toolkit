@@ -1,11 +1,11 @@
 // The gallery: cards, progress, filters and what each card can do.
-import { KINDS, MODELS, $, $$, esc, now, isActive, fmtElapsed, fmtCredits, modelOf, noun, Noun, toast, ratioCss, qualityOf } from "../core/format.js";
-import { state, subs, els } from "../core/state.js";
+import { KINDS, MODELS, quote, $, $$, esc, now, isActive, fmtElapsed, fmtCredits, modelOf, noun, Noun, toast, ratioCss, qualityOf } from "../core/format.js";
+import { M, state, subs, els } from "../core/state.js";
 import { syncPrompt } from "./prompt.js";
 import { setModel, setRatio, setDuration, setContinue } from "./options.js";
 import { modalId, openModal, closeModal, renderModal } from "./details.js";
 import { refreshMe } from "./account.js";
-import { loadRefs } from "./references.js";
+import { loadRefs, addSavedImage } from "./references.js";
 import { setOptions } from "./songopts.js";
 
 // ═════════ Gallery ═════════
@@ -52,6 +52,9 @@ const ICON = {
   image: `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>`,
   video: `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>`,
   audio: `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>`,
+  upscale: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>`,
+  layers: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>`,
   alert: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>`,
 };
 
@@ -103,7 +106,7 @@ function cardInner(v) {
     <div class="card-overlay">
       <div class="card-top">
         <span class="status-pill ${statusClass}"><i></i>${esc(statusText)}</span>
-        <span class="card-meta">${expChip}<span class="chip">${esc(noun(v) === "video" ? durText(v) : qualityOf(v))}</span></span>
+        <span class="card-meta">${expChip}${v.moreUrls?.length ? `<span class="chip">${ICON.layers}${v.moreUrls.length + 1}</span>` : ""}<span class="chip">${esc(noun(v) === "video" ? durText(v) : qualityOf(v))}</span></span>
       </div>
       <div class="card-bottom">
         <div class="card-prompt">${esc(v.prompt)}</div>
@@ -119,11 +122,12 @@ const cardKey = (v) => `${v.status}|${v.attempt || 1}|${v.videoUrl || ""}|${v.wi
 
 // Finished videos stay available for a set time (admin setting), then expire.
 const isExpired = (v) => v.status === "completed" && (v.expired || (v.expiresAt && now() > v.expiresAt));
-const keepText = () => { const m = state.me?.keepMinutes || 60; return m % 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`; };
+const keepText = () => { const m = state.me?.keepMinutes || 60; return m % 60 ? `${m} minutes` : m === 60 ? "1 hour" : m % 1440 === 0 ? (m === 1440 ? "1 day" : `${m / 1440} days`) : `${m / 60} hours`; };
 function expiresText(v) {
   const ms = v.expiresAt - now();
   if (ms <= 0) return "Expired";
   const m = Math.ceil(ms / 60000);
+  if (m >= 2880) return `Expires in ${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
   return m >= 60 ? `Expires in ${Math.floor(m / 60)}h ${m % 60}m` : `Expires in ${m}m`;
 }
 function renderGallery() {
@@ -135,6 +139,7 @@ function renderGallery() {
 
   const list = visibleVideos();
   els.empty.hidden = state.videos.length > 0;
+  $("#viewBar").hidden = state.videos.length === 0;
   els.noResults.hidden = !(state.videos.length > 0 && list.length === 0);
 
   const existing = new Map($$(".card", els.gallery).map((el) => [el.dataset.id, el]));
@@ -248,15 +253,56 @@ function removeVideo(v, btn) {
 }
 function doAction(act, v, btn) {
   if (act === "delete") return removeVideo(v, btn);
-  if ((act === "download" || act === "continue") && isExpired(v)) return toast(`This ${noun(v)} has expired`, "warn");
-  if (act === "download") {
-    const href = state.api.downloadHref(v);
+  if ((act === "download" || act === "download-mov" || act === "continue") && isExpired(v)) return toast(`This ${noun(v)} has expired`, "warn");
+  if (act === "download" || act === "download-mov") {
+    const href = state.api.downloadHref(v) + (act === "download-mov" ? "?format=mov" : "");
     const a = document.createElement("a"); a.href = href; a.download = ""; document.body.appendChild(a); a.click(); a.remove();
   } else if (act === "continue") {
     setContinue(v); closeModal(); els.prompt.focus();
   } else if (act === "reuse") {
     reuse(v); closeModal();
+  } else if (act === "download-part") {
+    const n = Number(btn.dataset.part);
+    const a = document.createElement("a"); a.href = state.api.downloadHref(v) + (n ? `?part=${n}` : ""); a.download = ""; document.body.appendChild(a); a.click(); a.remove();
+  } else if (act === "edit-image") {
+    editImage(v, btn);
+  } else if (act === "upscale-go" || act === "layers") {
+    runTool(v, act === "layers" ? "layers" : "upscale", btn.dataset.q || "2K", btn);
   }
+}
+// The model that does Upscale and Layers (null when neither Nano Banana 3 is on)
+const toolModel = () => ["x19", "x18"].find((id) => state.me?.models?.includes(id) && MODELS[id]) || null;
+function toolCredits(tool, q) {
+  const id = toolModel(); if (!id) return null;
+  try { return quote({ model: id, quality: tool === "layers" ? "2K" : q, images: 1 }).credits; } catch { return null; }
+}
+// "Edit this image": the image goes back in as a reference, with a model that takes reference images
+async function editImage(v, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const ref = await state.api.asReference(v.id);
+    const takes = (id) => state.me?.models?.includes(id) && MODELS[id]?.kind === "image" && MODELS[id].limits.images > 0;
+    // keep the model picked now if it can use it; otherwise the image's own model, then Nano Banana 3
+    const pick = [M.id, modelOf(v).id, toolModel(), ...(state.me?.models || [])].find((id) => id && takes(id));
+    if (!pick) throw new Error("No image model that takes references is available right now");
+    if (pick !== M.id) setModel(pick);
+    const n = addSavedImage(ref);
+    closeModal(); els.prompt.focus();
+    toast(`Image added as @Image${n}. Describe what to change, then Generate`, "ok");
+  } catch (e) { toast(e.data?.error || e.message || "Couldn't use this image", "err"); }
+  finally { if (btn) btn.disabled = false; }
+}
+async function runTool(v, tool, q, btn) {
+  const credits = toolCredits(tool, q);
+  if (credits == null) return toast("This isn't available right now", "warn");
+  if (btn) btn.disabled = true;
+  try {
+    const made = await state.api.tool(v.id, { tool, quality: tool === "layers" ? "2K" : q, credits });
+    upsertVideo(made); track(made); refreshMe(); closeModal();
+    toast(tool === "layers" ? `Splitting into layers (${credits} credits)` : `Upscaling to ${q} (${credits} credits)`, "ok");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) { toast(e.data?.error || "Couldn't start it. Please try again", "err"); refreshMe(); }
+  finally { if (btn) btn.disabled = false; }
 }
 function reuse(v) {
   els.prompt.value = v.prompt;
@@ -276,6 +322,27 @@ function reuse(v) {
 }
 
 
+// ═════════ Layout: squares, full shape or list, and how big (remembered on this device) ═════════
+const view = { mode: "full", zoom: 2 };
+try { Object.assign(view, JSON.parse(localStorage.getItem("studio-view") || "{}")); } catch {}
+const ZOOM = { grid: [150, 190, 240, 320, 440], list: [96, 128, 160, 220, 300] };
+function applyView() {
+  if (!["squares", "full", "list"].includes(view.mode)) view.mode = "full";
+  view.zoom = Math.max(0, Math.min(4, Number(view.zoom) || 0));
+  els.gallery.dataset.view = view.mode; els.gallery.dataset.zoom = view.zoom;
+  els.gallery.style.setProperty("--card-min", ZOOM.grid[view.zoom] + "px");
+  els.gallery.style.setProperty("--thumb", ZOOM.list[view.zoom] + "px");
+  $$("#viewBar [data-view]").forEach((b) => { b.classList.toggle("is-on", b.dataset.view === view.mode); b.setAttribute("aria-pressed", String(b.dataset.view === view.mode)); });
+  $('#viewBar [data-zoom="-1"]').disabled = view.zoom === 0; $('#viewBar [data-zoom="1"]').disabled = view.zoom === 4;
+  try { localStorage.setItem("studio-view", JSON.stringify(view)); } catch {}
+}
+$("#viewBar").addEventListener("click", (e) => {
+  const m = e.target.closest("[data-view]"), z = e.target.closest("[data-zoom]");
+  if (m) view.mode = m.dataset.view; else if (z) view.zoom += Number(z.dataset.zoom); else return;
+  applyView();
+});
+applyView();
+
 // ═════════ Filters & search ═════════
 function setFilter(f) {
   state.filter = f;
@@ -285,4 +352,4 @@ function setFilter(f) {
 $("#filterTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-filter]"); if (b) setFilter(b.dataset.filter); });
 els.search.addEventListener("input", () => { state.search = els.search.value; renderGallery(); });
 
-export { stageText, progressOf, ICON, cardKey, isExpired, keepText, expiresText, renderGallery, upsertVideo, track, doAction, setFilter };
+export { toolModel, toolCredits, visibleVideos, stageText, progressOf, ICON, cardKey, isExpired, keepText, expiresText, renderGallery, upsertVideo, track, doAction, setFilter };

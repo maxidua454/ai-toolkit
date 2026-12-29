@@ -66,6 +66,47 @@ router.get("/videos/:id/references", requireUser, wrap(async (req, res) => {
   res.json({ ...out, expired });
 }));
 
+// ── Tools on a finished image ──
+// The image as a reference this customer may use (kept 24 hours, like an upload): "Edit this image",
+// and the input of Upscale / Layers.
+async function imageAsReference(req) {
+  const v = await readyFile(req);
+  if (MODELS[modelOf(v)].kind !== "image") throw httpErr(400, "Only images can be used this way");
+  const [existing] = await store.getUploads([v.videoUrl]);
+  if (existing && existing.userId === req.user.id) return { v, info: existing };
+  let size = 0, mime = (v.videoUrl.match(/\.(png|jpe?g|webp)(?:\?|$)/i) || [])[1];
+  try {
+    const h = await fetch(v.videoUrl, { method: "HEAD", signal: AbortSignal.timeout(10000) });
+    size = Number(h.headers.get("content-length")) || 0; mime = h.headers.get("content-type") || mime;
+  } catch { /* size unknown: still usable */ }
+  mime = /jpe?g/i.test(mime || "") ? "image/jpeg" : /webp/i.test(mime || "") ? "image/webp" : "image/png";
+  const info = { userId: req.user.id, kind: "image", size, mime, seconds: null };
+  await store.saveUpload(v.videoUrl, info);
+  return { v, info };
+}
+router.post("/videos/:id/reference", requireUser, wrap(async (req, res) => {
+  const { v, info } = await imageAsReference(req);
+  res.json({ url: hide(v.videoUrl), size: info.size, type: info.mime });
+}));
+// Upscale (2K / 4K / 8K, no redrawing) and Layers (background + see-through layers): Nano Banana 3 Fixed
+// (one price per image), or Nano Banana 3 if only that one is on. A normal generation: same checks, same credits.
+const TOOL_MODELS = ["x19", "x18"];
+router.post("/videos/:id/tool", requireUser, wrap(async (req, res) => {
+  const b = req.body || {}, tool = b.tool === "upscale" ? "upscale" : b.tool === "layers" ? "layers" : null;
+  if (!tool) throw httpErr(400, "Unknown tool");
+  const s = await settings(), model = TOOL_MODELS.find((id) => MODELS[id] && extra.visible(s, id));
+  if (!model) throw httpErr(403, "This isn't available right now");
+  const quality = tool === "layers" ? (["1K", "2K"].includes(b.quality) ? b.quality : "2K") : ["2K", "4K", "8K"].includes(b.quality) ? b.quality : null;
+  if (!quality) throw httpErr(400, "Choose 2K, 4K or 8K");
+  const { v } = await imageAsReference(req);
+  const { v: made, s: s2, fresh } = await createGeneration(req.user, {
+    model, quality, prompt: tool === "upscale" ? `Upscale to ${quality}` : "Split into layers: background and foreground",
+    ratio: "auto", references: { images: [hide(v.videoUrl)] }, options: { mode: tool }, credits: b.credits, requestKey: b.requestKey,
+  });
+  if (fresh && made.status === "failed") return res.status(502).json({ error: "Couldn't start it. No credits were used", video: userView(made, s2) });
+  res.json(userView(made, s2));
+}));
+
 router.delete("/videos/:id", requireUser, wrap(async (req, res) => {
   const v = await store.getVideo(req.params.id);
   if (!v || v.userId !== req.user.id || v.deletedByUser) throw httpErr(404, "Not found");
@@ -211,9 +252,19 @@ router.get("/videos/:id/stream", requireUser, wrap(async (req, res) => {
 // otherwise sent by this server as an attachment so the browser saves it straight away.
 router.get("/videos/:id/download", requireUser, wrap(async (req, res) => {
   const v = await readyFile(req);
+  // one of the other files of a result (image layers): ?part=1…
+  if (req.query.part) {
+    const n = parseInt(req.query.part, 10), link = (v.moreUrls || [])[n - 1];
+    if (!link) throw httpErr(404, "Not found");
+    const name = `layer-${n + 1}-${v.id.slice(-8)}.${((link.match(/\.(png|jpe?g|webp)(?:\?|$)/i) || [])[1] || "png").toLowerCase()}`;
+    if (mediaOn()) return res.redirect(hide(link, name) + "?dl=1");
+    return streamFile(req, res, link, name);
+  }
   const kind = MODELS[modelOf(v)].kind, found = (re, fallback) => ((v.videoUrl.match(re) || [])[1] || fallback).toLowerCase();
   const ext = kind === "image" ? found(/\.(png|jpe?g|webp)(?:\?|$)/i, "png") : kind === "audio" ? found(/\.(mp3|wav|m4a|ogg|flac)(?:\?|$)/i, "mp3") : "mp4";
   const name = `${kind}-${v.id.slice(-8)}.${ext}`;
+  // .mov: the same video in a QuickTime file (made here, no re-encoding, no quality lost)
+  if (kind === "video" && req.query.format === "mov") return streamFile(req, res, await downloadLink(v), name.replace(/\.mp4$/, ".mov"), { mov: true });
   if (mediaOn()) return res.redirect(hide(v.videoUrl, name) + "?dl=1");
   await streamFile(req, res, await downloadLink(v), name);
 }));
@@ -228,15 +279,38 @@ async function readyFile(req) {
   return v;
 }
 // Sends a provider file through this server; seeking works (Range). Never redirects to the provider while links are hidden.
-async function streamFile(req, res, link, name) {
+async function streamFile(req, res, link, name, { mov = false } = {}) {
   let up;
-  try { up = await fetch(link, { headers: req.headers.range ? { range: req.headers.range } : {}, signal: AbortSignal.timeout(30000) }); } catch { up = null; }
+  const range = req.headers.range && !mov ? { range: req.headers.range } : {}; // a .mov is always sent whole
+  try { up = await fetch(link, { headers: range, signal: AbortSignal.timeout(30000) }); } catch { up = null; }
   if (!up?.ok || !up.body) { if (mediaOn()) throw httpErr(502, "Not available right now. Please try again"); return res.redirect(link); }
   res.status(up.status);
   for (const k of ["content-type", "content-length", "content-range", "accept-ranges"]) { const x = up.headers.get(k); if (x) res.set(k, x); }
   if (name) res.set("Content-Disposition", `attachment; filename="${name}"`);
+  if (mov) { res.set("content-type", "video/quicktime"); res.removeHeader("content-range"); res.removeHeader("accept-ranges"); }
   res.set("Cache-Control", "private, no-store");
-  require("stream").Readable.fromWeb(up.body).on("error", () => res.destroy()).pipe(res);
+  const body = require("stream").Readable.fromWeb(up.body).on("error", () => res.destroy());
+  (mov ? body.pipe(toQuickTime()).on("error", () => res.destroy()) : body).pipe(res);
+}
+
+// MP4 → MOV without re-encoding: both use the same boxes, so only the file's first box ("ftyp", the
+// file type) changes, to QuickTime's. Same size, so nothing after it moves. Any other start is passed on as it is.
+function toQuickTime() {
+  let head = Buffer.alloc(0), done = false;
+  return new (require("stream").Transform)({
+    transform(chunk, enc, cb) {
+      if (done) return cb(null, chunk);
+      head = Buffer.concat([head, chunk]);
+      if (head.length < 8) return cb();
+      const size = head.readUInt32BE(0);
+      if (head.toString("latin1", 4, 8) !== "ftyp" || size < 16 || size > 4096) { done = true; return cb(null, head); }
+      if (head.length < size) return cb();
+      head.write("qt  ", 8, "latin1"); head.writeUInt32BE(0x00000200, 12); // major brand, minor version
+      for (let i = 16; i + 4 <= size; i += 4) head.write("qt  ", i, "latin1"); // compatible brands
+      done = true; cb(null, head);
+    },
+    flush(cb) { cb(null, done ? null : head); },
+  });
 }
 
 module.exports = router;

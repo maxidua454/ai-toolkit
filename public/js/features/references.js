@@ -173,4 +173,12 @@ function loadRefs(saved) {
   renderRefs(); syncPrompt(); updateHint();
 }
 
-export { refIssue, thumbHTML, renderRefs, loadRefs };
+// "Edit this image": one finished image added to the references, already uploaded
+function addSavedImage(x) {
+  const n = state.refs.image.length + 1;
+  state.refs.image.push({ id: uid(), kind: "image", name: `Image ${n}`, size: x.size || 0, type: x.type || "", seconds: null, previewUrl: x.url, url: x.url, status: "ready", progress: 1, duration: null, error: null });
+  renderRefs(); syncPrompt(); updateHint();
+  return n;
+}
+
+export { refIssue, thumbHTML, renderRefs, loadRefs, addSavedImage };

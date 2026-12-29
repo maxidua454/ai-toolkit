@@ -34,6 +34,47 @@ function lyria(withLength) {
     { id: "seed", type: "number", label: "Seed", min: 0, max: 2147483647, hint: "The same seed and prompt give a similar song" },
   ];
 }
+// Voice (text to speech): BeatAPI's preset voices, languages and delivery settings (docs/audio-api/seed-tts-3).
+// Billed per character of the text read aloud; the delivery note is not read aloud and not billed.
+const TTS = require("./tts-voices.json");
+const LANG_NAMES = new Intl.DisplayNames(["en"], { type: "language" });
+const DIALECT = (c) => (c.match(/^zh-CN-x-(\w+)$/) || [])[1];
+function langName(code) {
+  const d = DIALECT(code); if (d) return `Chinese (${d[0].toUpperCase() + d.slice(1)} dialect)`;
+  let n; try { n = LANG_NAMES.of(code); } catch { n = null; }
+  return n && n !== code ? n : { fuv: "Nigerian Fulfulde" }[code] || code;
+}
+// "michael_kevin_en" → name "Michael Kevin", language "en"; "migu_es_mx" → "Migu", "es-MX"
+function voiceParts(id) {
+  const m = id.match(/^(.*?)_(es_mx|pt_br|es_ar|[a-z]{2,3})$/) || [null, id, "en"];
+  const lang = m[2].replace(/_([a-z]{2})$/, (x, r) => "-" + r.toUpperCase());
+  return { name: m[1].split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" "), lang };
+}
+function voiceGroups() {
+  const by = new Map();
+  for (const id of TTS.voices) { const { name, lang } = voiceParts(id); if (!by.has(lang)) by.set(lang, []); by.get(lang).push([id, name]); }
+  return [...by.entries()].map(([lang, list]) => [langName(lang), list.sort((a, b) => a[1].localeCompare(b[1]))])
+    .sort((a, b) => (a[0] === "English" ? -1 : b[0] === "English" ? 1 : a[0].localeCompare(b[0])));
+}
+const VOICE = [
+  { id: "voice", type: "select", label: "Voice", autoLabel: `Default (${voiceParts(TTS.defaultVoice).name})`, groups: voiceGroups() },
+  { id: "acting", type: "long", label: "Acting / delivery", max: 1000, placeholder: "e.g. warm and slow, excited, whispering, angry", hint: "How to say it: tone, emotion, pace. This is not read aloud." },
+  { id: "speed", type: "range", label: "Speed", min: 0.5, max: 2, step: 0.05, start: 1, unit: "×" },
+  { id: "pitch", type: "range", label: "Pitch", min: -12, max: 12, step: 1, start: 0, unit: "st", hint: "Higher or lower voice, in semitones" },
+  { id: "volume", type: "range", label: "Volume", min: 0.5, max: 2, step: 0.05, start: 1, unit: "×" },
+  { id: "language", type: "select", label: "Language / accent", autoLabel: "Detect from the text", groups: [["", [...TTS.languages].map((c) => [c, langName(c)]).sort((a, b) => a[1].localeCompare(b[1]))]], hint: "Picks the pronunciation. A dialect also sets the accent." },
+  { id: "quality", type: "select", label: "Audio quality", autoLabel: "Standard (24 kHz)", groups: [["", TTS.sampleRates.filter((r) => r !== 24000).map((r) => [String(r), `${r >= 44100 ? "Studio" : r >= 32000 ? "High" : "Low"} (${String(r / 1000).replace(".05", "")} kHz)`])]] },
+];
+
+// Nano Banana 3 (and its Fixed copy): background, file type, a video to watch; and two tools started from a
+// finished image (upscale, layers), sent as a hidden "mode". BeatAPI prices each one as one image at its size.
+const NB3 = [
+  { id: "background", type: "choice", label: "Background", choices: [["opaque", "Solid"], ["transparent", "Transparent"]], hint: "Transparent saves a PNG with only the subject" },
+  { id: "format", type: "choice", label: "File type", choices: [["png", "PNG"], ["jpeg", "JPEG"]], hint: "Default PNG. JPEG files are smaller." },
+  { id: "videoLink", type: "url", label: "Video or YouTube link", max: 500, placeholder: "https://…", hint: "A public MP4 link or a YouTube video. The model watches it along with your prompt." },
+  { id: "mode", type: "choice", choices: [["upscale", "Upscale"], ["layers", "Layers"]], hidden: true },
+];
+
 const SPEC = {
   "suno-v6": { kind: "suno", opts: suno(true) },
   "suno-v6-wild": { kind: "suno", opts: suno(true) },
@@ -41,9 +82,12 @@ const SPEC = {
   "lyria-4": { kind: "lyria", opts: lyria(false) }, // BeatAPI: Lyria 4 decides its own length
   "lyria-3.5": { kind: "lyria", opts: lyria(true) },
   "lyria-3-pro": { kind: "lyria", opts: lyria(true) },
+  "seed-tts-3.0": { kind: "tts", opts: VOICE },
+  "nano-banana-3": { kind: "nb3", opts: NB3.filter((o) => o.id !== "videoLink") }, // billed per token: a video would cost more than the price shown
+  "nano-banana-3-beta": { kind: "nb3", opts: NB3 },
 };
 
-const forPage = (api) => (SPEC[api] ? SPEC[api].opts.map(({ id, type, label, hint, max, min, unit, choices, placeholder, custom, vocalsOnly }) => ({ id, type, label, hint, max, min, unit, choices, placeholder, custom, vocalsOnly })) : null);
+const forPage = (api) => (SPEC[api] ? SPEC[api].opts.filter((o) => !o.hidden).map(({ id, type, label, hint, max, min, step, start, unit, choices, groups, autoLabel, placeholder, custom, vocalsOnly }) => ({ id, type, label, hint, max, min, step, start, unit, choices, groups, autoLabel, placeholder, custom, vocalsOnly })) : null);
 
 class OptionError extends Error { constructor(m) { super(m); this.status = 400; } }
 const fail = (m) => { throw new OptionError(m); };
@@ -57,7 +101,10 @@ function clean(api, raw, prompt) {
   for (const o of sp.opts) {
     let v = raw[o.id];
     if (v == null || v === "" || v === false || v === "auto") continue;
-    if (o.type === "long" || o.type === "text") {
+    if (o.type === "url") {
+      v = String(v).trim(); if (!v) continue;
+      if (v.length > o.max || !/^https:\/\/[^\s]+$/i.test(v)) fail(`${o.label}: use a full https:// link`);
+    } else if (o.type === "long" || o.type === "text") {
       v = String(v).trim(); if (!v) continue;
       if (v.length > o.max) fail(`${o.label} can be up to ${o.max.toLocaleString("en-US")} characters`);
     } else if (o.type === "toggle") {
@@ -70,6 +117,13 @@ function clean(api, raw, prompt) {
       v = Number(v);
       if (!Number.isFinite(v) || v < 0 || v > 100) fail(`${o.label} must be 0 to 100`);
       v = Math.round(v);
+    } else if (o.type === "select") {
+      v = String(v);
+      if (!o.groups.some(([, list]) => list.some(([c]) => c === v))) fail(`${o.label}: that choice isn't available`);
+    } else if (o.type === "range") {
+      v = Number(v);
+      if (!Number.isFinite(v) || v < o.min || v > o.max) fail(`${o.label} must be ${o.min} to ${o.max}`);
+      v = Math.round(v / o.step) * o.step; v = Math.round(v * 100) / 100;
     } else if (o.type === "number") {
       v = Number(v);
       if (!Number.isInteger(v) || v < o.min || v > o.max) fail(`${o.label} must be a whole number from ${o.min} to ${o.max.toLocaleString("en-US")}`);
@@ -105,6 +159,24 @@ function apply(api, input, o) {
     if (o.vocals != null && !o.instrumental) input.audio_weight = o.vocals / 100;
     if (o.variety != null) input.variety = Number(o.variety);
     if (o.exclude) input.negative_tags = o.exclude;
+    return input;
+  }
+  if (sp.kind === "nb3") {
+    if (o.mode === "upscale") { delete input.prompt; delete input.aspect_ratio; input.upscale = true; return input; } // enlarges, no redrawing
+    if (o.mode === "layers") { input.layers = true; delete input.aspect_ratio; input.output_format = "png"; return input; }
+    if (o.background) input.background = o.background;
+    if (o.format && o.background !== "transparent") input.output_format = o.format;
+    if (o.videoLink) input.videos = [o.videoLink];
+    return input;
+  }
+  if (sp.kind === "tts") {
+    if (o.voice) input.voice = o.voice;
+    if (o.acting) input.voice_instruction = o.acting;
+    if (o.speed != null) input.speed = o.speed;
+    if (o.pitch != null) input.pitch = o.pitch;
+    if (o.volume != null) input.volume = o.volume;
+    if (o.language) input.language = o.language;
+    if (o.quality) input.sample_rate = Number(o.quality);
     return input;
   }
   // Lyria: no switch for Instrumental, the docs say to write it in the description

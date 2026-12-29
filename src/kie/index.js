@@ -45,6 +45,7 @@ module.exports = {
     return {
       state: STATES[d.status] || "generating",
       resultUrl: d.output?.url || d.output?.media?.[0]?.url || null,
+      resultUrls: (d.output?.media || []).map((m) => m?.url).filter(Boolean), // several files (e.g. image layers)
       result: { duration: u.billable_duration_seconds || null },
       creditsConsumed: done || d.status === "failed" ? toUnits(usd) : null,
       costTime: d.completed_at && d.created_at ? d.completed_at - d.created_at : null,

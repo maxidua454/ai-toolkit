@@ -49,6 +49,17 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
   sg = songIn("x50", "pop", { instrumental: true, lyrics: "dropped", length: 90 });
   ok("Lyria 3.5 Instrumental: written in the description, lyrics left out, duration sent", /^Instrumental/.test(sg.prompt) && !("lyrics" in sg) && sg.duration === 90, sg);
   ok("models without options ignore them", extra.cleanOptions("x52", { lyrics: "x" }, "hi") === null && extra.cleanOptions("x02", { a: 1 }, "hi") === null);
+  // voice and Nano Banana 3 options
+  let vo = extra.buildTask({ model: "x52", quality: "Voice", prompt: "Hola", options: extra.cleanOptions("x52", { voice: "migu_es_mx", acting: "excited", speed: 1.27, pitch: -3, volume: 1.5, language: "es-MX", quality: "48000" }, "Hola") }).body.input;
+  ok("Voice: voice, acting (not read aloud), speed, pitch, volume, language, quality", vo.voice === "migu_es_mx" && vo.voice_instruction === "excited" && vo.speed === 1.25 && vo.pitch === -3 && vo.volume === 1.5 && vo.language === "es-MX" && vo.sample_rate === 48000 && vo.prompt === "Hola", vo);
+  ok("Voice: unknown voice / speed out of range refused", refused("x52", "hi", { voice: "nobody" }) && refused("x52", "hi", { speed: 3 }));
+  ok("Voice: 520 voices offered, grouped by language", extra.DEFS.find((d) => d.id === "x52").options[0].groups.reduce((n, g) => n + g[1].length, 0) === 520);
+  const nb3 = (o, q = "2K") => extra.buildTask({ model: "x19", quality: q, prompt: "a cat", ratio: "16:9", images: ["https://x/i.png"], options: extra.cleanOptions("x19", o, "a cat") }).body;
+  ok("Nano Banana 3: transparent background keeps PNG", nb3({ background: "transparent", format: "jpeg" }).output_format === "png" && nb3({ background: "transparent" }).background === "transparent");
+  ok("Nano Banana 3: upscale sends no prompt and no shape", (() => { const b = nb3({ mode: "upscale" }, "4K"); return b.upscale === true && !("prompt" in b) && !("aspect_ratio" in b) && b.resolution === "4K"; })());
+  ok("Nano Banana 3: layers as PNG, no shape", (() => { const b = nb3({ mode: "layers" }); return b.layers === true && b.output_format === "png" && !("aspect_ratio" in b); })());
+  ok("video link only on the fixed-price Nano Banana 3, never on the per-token one", nb3({ videoLink: "https://youtu.be/x" }).videos[0] === "https://youtu.be/x" && !extra.DEFS.find((d) => d.id === "x18").options.some((o) => o.id === "videoLink") && extra.cleanOptions("x18", { videoLink: "https://youtu.be/x" }, "a") === null);
+  ok("the hidden tool mode is not shown on the page", !extra.DEFS.find((d) => d.id === "x19").options.some((o) => o.id === "mode"));
   ok("the page's option list has labels only, no BeatAPI field names", !/custom_mode|weirdness_constraint|style_weight|audio_weight|negative_tags|vocal_gender/.test(JSON.stringify(extra.DEFS.map((d) => d.options))) && extra.DEFS.find((d) => d.id === "x46").options.length === 10);
   const mx = extra.buildTask({ model: "x16", quality: "1080p", prompt: "p", ratio: "auto", duration: 6 });
   ok("MiniMax H3 Max: no shape setting at all", !("aspect_ratio" in mx.body) && mx.body.resolution === "1080p", mx);

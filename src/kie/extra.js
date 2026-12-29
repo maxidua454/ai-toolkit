@@ -79,7 +79,7 @@ function buildTask({ model, quality, prompt, ratio, duration, images = [], optio
     input[e.img.field] = images.slice(0, e.img.max);
     if (e.taskTypeReference && e.img.field === "reference_images") input.task_type = "reference";
   }
-  return { path: e.kind === "video" ? "/v1/videos/tasks" : "/v1/images/tasks", body: input };
+  return { path: e.kind === "video" ? "/v1/videos/tasks" : "/v1/images/tasks", body: songOptions.apply(e.api, input, options) };
 }
 
 // Priced = every quality the owner left on has a price (and the uploaded-image price, where there is one).

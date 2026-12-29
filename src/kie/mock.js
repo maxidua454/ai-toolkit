@@ -35,7 +35,8 @@ const mock = {
     return {
       ...base, status: "succeeded", completed_at: s(t.at + t.total),
       usage: { ...base.usage, credits_charged: t.cost * USD_PER_UNIT, credits_settled: t.cost * USD_PER_UNIT, billable_duration_seconds: t.body.duration > 0 ? t.body.duration : undefined },
-      output: { url, media: [{ type: /\.jpg$/.test(url) ? "image" : /\.mp3$/.test(url) ? "audio" : "video", url }] },
+      // image layers come back as several files (background first)
+      output: { url, media: (t.body.layers ? [0, 1, 2, 3] : [0]).map((n) => ({ type: /\.jpg$/.test(url) ? "image" : /\.mp3$/.test(url) ? "audio" : "video", url: n ? `${url}?layer=${n}` : url })) },
     };
   },
 };

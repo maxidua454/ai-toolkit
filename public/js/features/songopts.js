@@ -27,6 +27,7 @@ function optionIssue() {
   if (!M.options?.length) return null;
   const o = optionValues() || {};
   for (const x of shownOpts()) {
+    if (x.type === "url" && isSet(o[x.id]) && !/^https:\/\/\S+$/i.test(o[x.id])) return `${x.label}: use a full https:// link.`;
     if (x.type === "number" && isSet(o[x.id]) && !(Number.isInteger(o[x.id]) && o[x.id] >= x.min && o[x.id] <= x.max))
       return `${x.label} must be ${x.min.toLocaleString()} to ${x.max.toLocaleString()}${x.unit ? " " + (x.unit === "s" ? "seconds" : x.unit) : ""}.`;
   }
@@ -55,13 +56,22 @@ function setOptions(modelId, o) {
 }
 
 const seg = (o, items, cur) => `<div class="opt-seg">${items.map(([v, l]) => `<button type="button" data-o="${o.id}" data-v="${esc(v)}" class="${String(cur ?? "") === v ? "is-on" : ""}">${esc(l)}</button>`).join("")}</div>`;
+// "1.25×", "+3 st", "50%"
+const fmt = (o, x) => o.type === "slider" ? x + "%" : o.unit === "st" ? `${x > 0 ? "+" : ""}${x} st` : `${Number(x).toFixed(o.step < 0.1 ? 2 : 1).replace(/0$/, "")}${o.unit || ""}`;
 function control(o, v) {
   const cur = v[o.id];
   if (o.type === "long") return `<textarea data-o="${o.id}" rows="4" maxlength="${o.max}" placeholder="${esc(o.placeholder || "[Verse]\n…")}">${esc(cur || "")}</textarea><small class="opt-count" data-count="${o.id}">${(cur || "").length.toLocaleString()} / ${o.max.toLocaleString()}</small>`;
-  if (o.type === "text") return `<input type="text" data-o="${o.id}" maxlength="${o.max}" placeholder="${esc(o.placeholder || "")}" value="${esc(cur || "")}">`;
+  if (o.type === "text" || o.type === "url") return `<input type="${o.type === "url" ? "url" : "text"}" data-o="${o.id}" maxlength="${o.max}" placeholder="${esc(o.placeholder || "")}" value="${esc(cur || "")}">`;
   if (o.type === "toggle") return seg(o, [["", "Off"], ["1", "On"]], cur ? "1" : "");
   if (o.type === "choice") return seg(o, [["", "Auto"], ...o.choices], cur);
-  if (o.type === "slider") return `<div class="opt-slider ${isSet(cur) ? "" : "is-auto"}"><input type="range" min="0" max="100" step="1" data-o="${o.id}" value="${isSet(cur) ? cur : 50}"><b data-val="${o.id}">${isSet(cur) ? cur + "%" : "Auto"}</b>${isSet(cur) ? `<button type="button" class="opt-clear" data-clear="${o.id}" title="Back to Auto">×</button>` : ""}</div>`;
+  if (o.type === "slider" || o.type === "range") {
+    const [min, max, step, start] = o.type === "slider" ? [0, 100, 1, 50] : [o.min, o.max, o.step, o.start];
+    return `<div class="opt-slider ${isSet(cur) ? "" : "is-auto"}"><input type="range" min="${min}" max="${max}" step="${step}" data-o="${o.id}" value="${isSet(cur) ? cur : start}"><b data-val="${o.id}">${isSet(cur) ? fmt(o, cur) : "Auto"}</b>${isSet(cur) ? `<button type="button" class="opt-clear" data-clear="${o.id}" title="Back to Auto">×</button>` : ""}</div>`;
+  }
+  if (o.type === "select") {
+    const opts = (list) => list.map(([c, l]) => `<option value="${esc(c)}"${String(cur ?? "") === c ? " selected" : ""}>${esc(l)}</option>`).join("");
+    return `<select data-o="${o.id}"><option value="">${esc(o.autoLabel || "Auto")}</option>${o.groups.map(([g, list]) => (g ? `<optgroup label="${esc(g)}">${opts(list)}</optgroup>` : opts(list))).join("")}</select>`;
+  }
   if (o.type === "number") return `<div class="opt-num">${seg(o, [["", "Auto"], ["custom", "Custom"]], isSet(cur) ? "custom" : "")}${isSet(cur) ? `<input type="number" data-num="${o.id}" min="${o.min}" max="${o.max}" step="1" value="${cur}">${o.unit ? `<span>${esc(o.unit)}</span>` : ""}` : ""}</div>`;
   return "";
 }
@@ -98,9 +108,11 @@ els.optsPop.addEventListener("input", (e) => {
   if (t.type === "range") {
     v[id] = Number(t.value);
     t.closest(".opt-slider").classList.remove("is-auto"); // the × to go back to Auto appears when it is let go
-    els.optsPop.querySelector(`[data-val="${id}"]`).textContent = t.value + "%";
+    const o = M.options.find((x) => x.id === id);
+    els.optsPop.querySelector(`[data-val="${id}"]`).textContent = fmt(o, Number(t.value));
     return changed(false);
   }
+  if (t.tagName === "SELECT") { if (t.value) v[id] = t.value; else delete v[id]; return changed(false); }
   v[id] = t.value;
   const c = els.optsPop.querySelector(`[data-count="${id}"]`);
   if (c) c.textContent = `${t.value.length.toLocaleString()} / ${Number(t.maxLength).toLocaleString()}`;

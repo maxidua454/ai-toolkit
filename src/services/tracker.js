@@ -128,6 +128,8 @@ async function refreshVideo(v) {
     v.timestamps.completedAt = t;
     v.status = "completed";
     v.videoUrl = r.resultUrl;
+    const more = (r.resultUrls || []).filter((u) => u !== r.resultUrl);
+    if (more.length) v.moreUrls = more.slice(0, 20); // the other files of one result (image layers)
     v.kie.creditsConsumed = r.creditsConsumed; v.kie.costTime = r.costTime; v.kie.completeTime = r.completeTime;
     const res = r.result || {};
     v.actualDuration = MODELS[modelOf(v)].kind === "image" ? null : res.duration || res.video_duration || (v.duration > 0 ? v.duration : null);

@@ -15,7 +15,7 @@ function userView(v, s) {
     attempt: isActive(v) ? (v.attempts || []).length + 1 : (v.attempts || []).length || 1, maxAttempts: 1 + s.autoRetries,
     references: hideAll(v.references), previousVideoId: v.previousVideoId, options: v.options || null,
     typicalSeconds: v.typicalSeconds, timestamps: v.timestamps,
-    videoUrl: expired ? null : hide(v.videoUrl), expired, expiresAt,
+    videoUrl: expired ? null : hide(v.videoUrl), moreUrls: expired || !v.moreUrls ? null : v.moreUrls.map((u) => hide(u)), expired, expiresAt,
     error: v.status === "failed" ? `The ${MODELS[modelOf(v)].kind} couldn't be made.` : null,
   };
 }

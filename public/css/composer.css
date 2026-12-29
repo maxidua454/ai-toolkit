@@ -218,9 +218,9 @@ input[type=range]:disabled { opacity: .35; }
 .opt { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .opt-l { font-size: 12.5px; color: var(--muted); }
 .opt-hint { grid-column: 2; font-size: 11px; color: var(--faint); line-height: 1.35; }
-.opt-t-long, .opt-t-text { grid-template-columns: minmax(0, 1fr); }
-.opt-t-long .opt-hint, .opt-t-text .opt-hint { grid-column: 1; }
-.opt textarea, .opt input[type=text], .opt input[type=number] {
+.opt-t-long, .opt-t-text, .opt-t-url { grid-template-columns: minmax(0, 1fr); }
+.opt-t-long .opt-hint, .opt-t-text .opt-hint, .opt-t-url .opt-hint { grid-column: 1; }
+.opt textarea, .opt input[type=text], .opt input[type=url], .opt input[type=number], .opt select {
   width: 100%; padding: 8px 10px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line);
   color: var(--text); font: inherit; font-size: 13px; outline: none; resize: vertical;
 }
@@ -243,3 +243,7 @@ input[type=range]:disabled { opacity: .35; }
 .opt-num span { font-size: 12px; color: var(--muted); }
 @media (max-width: 860px) { #optsGroup { position: static; } .opts-pop { left: 10px; right: 10px; width: auto; max-width: none; } }
 @media (max-width: 480px) { .opt { grid-template-columns: minmax(0, 1fr); } .opt-hint { grid-column: 1; } }
+
+.opt select { cursor: pointer; padding-right: 28px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.opt select option, .opt select optgroup { background: #1b1b21; color: var(--text); }
+.opt-t-range .opt-slider b { min-width: 52px; }

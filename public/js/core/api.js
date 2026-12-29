@@ -46,6 +46,9 @@ const httpApi = {
   async history() { return getJSON("/history"); },
   remove(id) { return sendJSON("DELETE", `/videos/${encodeURIComponent(id)}`); },
   references(id) { return getJSON(`/videos/${encodeURIComponent(id)}/references`); },
+  asReference(id) { return sendJSON("POST", `/videos/${encodeURIComponent(id)}/reference`, {}); },
+  // Upscale / Layers on a finished image; safe to repeat (same request key = same job)
+  tool(id, body) { const requestKey = uid() + uid(); return retry(() => sendJSON("POST", `/videos/${encodeURIComponent(id)}/tool`, { ...body, requestKey })); },
 };
 // Repeats a call after connection problems or while the server restarts.
 // Clear answers from our server (wrong password, no credits left, paused…) are never repeated.
