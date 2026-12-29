@@ -156,6 +156,15 @@
         </div>
       </div>
 
+      <div class="ctrl-group" id="optsGroup" hidden>
+        <button class="ctrl" id="optsBtn" aria-haspopup="true" aria-expanded="false" title="More options for this model">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+          <span id="optsLabel">More options</span>
+          <svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="popover opts-pop" id="optsPop" hidden></div>
+      </div>
+
       <button class="ctrl bg-toggle" id="bgBtn" type="button" aria-pressed="false" title="Transparent background: only the subject, no background (PNG)" hidden>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h6V3M9 15h6V9M15 21v-6h6M9 21v-6H3M21 9h-6V3" opacity=".55"/></svg>
         <span>Transparent</span>

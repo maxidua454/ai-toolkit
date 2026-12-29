@@ -23,6 +23,7 @@ const state = {
   me: null,
   generating: false,
   skipMentionCheck: false,
+  opts: {},          // music "More options", per model id (kept while the page is open)
 };
 const subs = new Map(); // video id -> unsubscribe
 
@@ -35,6 +36,7 @@ const els = {
   ratioBtn: $("#ratioBtn"), ratioPop: $("#ratioPop"), ratioIcon: $("#ratioIcon"), ratioLabel: $("#ratioLabel"),
   durBtn: $("#durBtn"), durPop: $("#durPop"), durLabel: $("#durLabel"), durValue: $("#durValue"),
   durRange: $("#durRange"), durPresets: $("#durPresets"),
+  optsGroup: $("#optsGroup"), optsBtn: $("#optsBtn"), optsPop: $("#optsPop"), optsLabel: $("#optsLabel"),
   estimate: $("#estimate"), generate: $("#generateBtn"), hint: $("#composerHint"),
   continueBar: $("#continueBar"), continueThumb: $("#continueThumb"),
   modal: $("#modal"), balance: $("#balanceValue"), search: $("#search"),

@@ -6,6 +6,7 @@ import { setModel, setRatio, setDuration, setContinue } from "./options.js";
 import { modalId, openModal, closeModal, renderModal } from "./details.js";
 import { refreshMe } from "./account.js";
 import { loadRefs } from "./references.js";
+import { setOptions } from "./songopts.js";
 
 // ═════════ Gallery ═════════
 function counts() {
@@ -259,6 +260,7 @@ function doAction(act, v, btn) {
 }
 function reuse(v) {
   els.prompt.value = v.prompt;
+  if (modelOf(v).options) setOptions(modelOf(v).id, v.options); // music: the same "More options"
   if (state.me?.models?.includes(modelOf(v).id)) setModel(modelOf(v).id, v.quality);
   setRatio(v.ratio);
   setDuration(v.duration > 0 ? v.duration : state.duration);

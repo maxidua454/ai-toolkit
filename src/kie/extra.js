@@ -3,6 +3,7 @@
 // A model reaches customers only when the owner has priced it AND switched it on (admin → Models).
 const LIST = require("./extra-models");
 const live = require("./livePrices");
+const songOptions = require("./songOptions");
 const { MODELS, addModels, ratios } = require("../../public/shared/models");
 
 const BY_ID = Object.fromEntries(LIST.map((e) => [e.id, e]));
@@ -27,6 +28,7 @@ function def(e) {
     perImage: e.perInputImage ? null : 0, hasImagePrice: !!e.perInputImage, billInputVideo: false, canContinue: false,
     needsImage: !!e.img?.need, frames: !!e.img?.frames, sound: !!e.audio,
     fractional: !!e.fractional, // its price may have decimals (e.g. 0.75 credits a second)
+    options: songOptions.forPage(e.api), // music: "More options" (labels and limits only)
   };
 }
 const DEFS = LIST.map(def);
@@ -67,10 +69,10 @@ const MENTION = {
   kling: (p) => p.replace(/@Image(\d+)/g, "@image_$1"),
   keep: (p) => p, // the model reads "@Image1" as it is
 };
-function buildTask({ model, quality, prompt, ratio, duration, images = [] }) {
+function buildTask({ model, quality, prompt, ratio, duration, images = [], options = null }) {
   const e = BY_ID[model], q = e.q.find((x) => x.id === quality) || e.q[0];
   const input = { model: e.api, prompt: (MENTION[e.img?.mention] || MENTION.plain)(prompt), ...(q.send || {}), ...(e.fixed || {}) };
-  if (e.kind === "audio") return { path: "/v1/capabilities/run", body: { reference: "model:" + e.api, input } };
+  if (e.kind === "audio") return { path: "/v1/capabilities/run", body: { reference: "model:" + e.api, input: songOptions.apply(e.api, input, options) } };
   if (e.ratios.length && ratio && e.ratios.includes(ratio) && !(e.noRatioWithImages && images.length)) input.aspect_ratio = ratio;
   if (e.dur && !e.dur.fixed && duration > 0) input.duration = duration;
   if (images.length && e.img?.max) {
@@ -102,4 +104,4 @@ const refreshPrices = () => live.refresh(LIST.map((e) => e.api));
 const realNames = () => Object.fromEntries(LIST.map((e) => [e.id, e.api]));
 const defaultCatalog = () => Object.fromEntries(LIST.map((e) => [e.id, { name: e.name, about: e.about, score: e.score, ...(e.dur && !e.dur.fixed ? { maxSeconds: e.dur.max, defaultSeconds: e.dur.default } : {}), off: [], labels: {} }]));
 
-module.exports = { LIST, DEFS, isExtra, buildTask, expected, unitCosts, priced, visible, visibleIds, visibleDefs, adminInfo, refreshPrices, realNames, defaultCatalog, lastRefresh: live.lastRefresh };
+module.exports = { cleanOptions: (model, raw, prompt) => (isExtra(model) ? songOptions.clean(BY_ID[model].api, raw, prompt) : null), LIST, DEFS, isExtra, buildTask, expected, unitCosts, priced, visible, visibleIds, visibleDefs, adminInfo, refreshPrices, realNames, defaultCatalog, lastRefresh: live.lastRefresh };

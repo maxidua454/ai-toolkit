@@ -3,6 +3,7 @@ import { MODELS, quote, unitOf, $, esc, toast, ratioBox } from "../core/format.j
 import { M, state, els, pickModel } from "../core/state.js";
 import { site } from "../core/site.js";
 import { updateEstimate, updateHint } from "./generate.js";
+import { renderOpts, drawOpts } from "./songopts.js";
 
 // ═════════ Composer: ratio & duration ═════════
 // The menu: search, All / Video / Image / Audio, sorting, and a list that scrolls inside the screen.
@@ -107,6 +108,11 @@ function fitModelPop() {
   els.modelPop.querySelector(".model-opt.is-on")?.scrollIntoView({ block: "nearest" });
   if (matchMedia("(pointer: fine)").matches) els.modelPop.querySelector("#modelSearch")?.focus({ preventScroll: true });
 }
+// Any menu that grows upwards: no taller than the room above it (under the page header).
+function fitPop(pop, btn) {
+  const top = (pop.offsetParent || btn).getBoundingClientRect().top, head = Math.max(0, ...[".topbar", "#filterTabs"].map((q) => document.querySelector(q)?.getBoundingClientRect().bottom || 0));
+  pop.style.setProperty("--pop-max", Math.max(220, top - head - 20) + "px");
+}
 function setModel(id, quality) {
   pickModel(id);
   state.quality = M.qualities.some((q) => q.id === quality && !q.off) ? quality : M.defaultQuality;
@@ -125,6 +131,7 @@ function setModel(id, quality) {
   }
   els.prompt.maxLength = M.promptMax;
   setPlaceholder();
+  renderOpts();
   setRatio(state.ratio); setDuration(state.duration); renderModels(); updateHint();
 }
 // Transparent background: only on models that can make one; the choice is remembered.
@@ -191,16 +198,17 @@ els.durPresets.addEventListener("click", (e) => { const b = e.target.closest("[d
 function togglePop(btn, pop) {
   const open = pop.hidden;
   closePops();
-  if (open) { pop.hidden = false; btn.setAttribute("aria-expanded", "true"); if (pop === els.modelPop) fitModelPop(); }
+  if (open) { if (pop === els.optsPop) drawOpts(); pop.hidden = false; btn.setAttribute("aria-expanded", "true"); if (pop === els.modelPop) fitModelPop(); if (pop === els.optsPop) { fitPop(els.optsPop, els.optsBtn); els.optsPop.scrollTop = 0; } }
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePops(); });
 addEventListener("resize", () => { if (!els.modelPop.hidden) fitModelPop(); });
 function closePops() {
-  [[els.modelBtn, els.modelPop], [els.ratioBtn, els.ratioPop], [els.durBtn, els.durPop]].forEach(([b, p]) => { p.hidden = true; b.setAttribute("aria-expanded", "false"); });
+  [[els.modelBtn, els.modelPop], [els.ratioBtn, els.ratioPop], [els.durBtn, els.durPop], [els.optsBtn, els.optsPop]].forEach(([b, p]) => { p.hidden = true; b.setAttribute("aria-expanded", "false"); });
 }
 els.modelBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePop(els.modelBtn, els.modelPop); });
 els.ratioBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePop(els.ratioBtn, els.ratioPop); });
 els.durBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePop(els.durBtn, els.durPop); });
+els.optsBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePop(els.optsBtn, els.optsPop); });
 // composedPath is taken when the click happens, so a button the menu has just redrawn still counts as inside it
 document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.classList?.contains("popover") || n.classList?.contains("ctrl-group"))) closePops(); });
 

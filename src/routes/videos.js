@@ -121,6 +121,7 @@ async function createGeneration(user, b, via = null) {
   if (ratio === "auto" && M.autoNeedsImage && !images.length) ratio = M.defaultRatio;
   if (M.needsImage && !images.length) throw httpErr(400, `${M.name} needs at least one reference image`);
   const background = M.transparent && b.background === "transparent" ? "transparent" : null;
+  const options = extra.cleanOptions(M.id, b.options, prompt); // music "More options" (null for other models)
   let previous = null;
   if (b.previousVideoId) {
     previous = await store.getVideo(String(b.previousVideoId));
@@ -160,7 +161,7 @@ async function createGeneration(user, b, via = null) {
   const t = now();
   const v = {
     id, attempts: [], attemptAt: t, nextRetryAt: null, previousVideoUrl: previous?.videoUrl || null, userId: req.user.id, taskId: null, status: "queued", prompt, ratio, duration,
-    model: M.id, quality, background, credits: price.credits, inputSeconds: price.inputSeconds, expectedCost, periodId: period.id, refunded: false,
+    model: M.id, quality, background, ...(options ? { options } : {}), credits: price.credits, inputSeconds: price.inputSeconds, expectedCost, periodId: period.id, refunded: false,
     actualDuration: null, width: null, height: null,
     references: { images, videos, audios }, refs: { images: images.length, videos: videos.length, audios: audios.length },
     previousVideoId: previous ? previous.id : null, givenBack: false, videoUrl: null, error: null,

@@ -71,6 +71,7 @@ function modelView(M) {
     },
     ...(M.transparent ? { transparent_background: true } : {}),
     ...(M.canContinue ? { can_continue: true } : {}),
+    ...(M.options ? { options: M.options.map((o) => ({ id: o.id, type: o.type, label: o.label, ...(o.choices ? { choices: o.choices.map((c) => c[0]) } : {}), ...(o.type === "slider" ? { min: 0, max: 100 } : {}), ...(o.min != null ? { min: o.min } : {}), ...(o.max != null ? { max: o.max } : {}), ...(o.hint ? { hint: o.hint } : {}) })) } : {}),
   };
 }
 async function liveModels() {
@@ -98,7 +99,7 @@ function toStudio(b) {
     // quality by the name customers see; "-" = not one of its qualities (refused)
     model: b.model, prompt: b.prompt, quality: b.quality == null ? undefined : realQ(M, b.quality) ?? "-", ratio: b.ratio, duration: b.duration, background: b.background,
     references: { images: r.images, videos: r.videos, audios: r.audios },
-    requestKey: b.request_key, previousVideoId: b.previous_generation_id, credits: b.expected_credits,
+    requestKey: b.request_key, previousVideoId: b.previous_generation_id, credits: b.expected_credits, options: b.options,
   };
 }
 

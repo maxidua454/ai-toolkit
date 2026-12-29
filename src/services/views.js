@@ -13,7 +13,7 @@ function userView(v, s) {
     model: modelOf(v), kind: MODELS[modelOf(v)].kind, quality: v.quality || "720p", credits: v.credits ?? null,
     actualDuration: v.actualDuration, width: v.width, height: v.height,
     attempt: isActive(v) ? (v.attempts || []).length + 1 : (v.attempts || []).length || 1, maxAttempts: 1 + s.autoRetries,
-    references: hideAll(v.references), previousVideoId: v.previousVideoId,
+    references: hideAll(v.references), previousVideoId: v.previousVideoId, options: v.options || null,
     typicalSeconds: v.typicalSeconds, timestamps: v.timestamps,
     videoUrl: expired ? null : hide(v.videoUrl), expired, expiresAt,
     error: v.status === "failed" ? `The ${MODELS[modelOf(v)].kind} couldn't be made.` : null,

@@ -28,6 +28,28 @@ const SECRET = /beatapi|kie\.ai|redpanda|muse|kling-v|veo-3|suno-v|lyria-|seed-t
   ok("Kling V3: 1080p is sent as 'pro', with sound", k3.body.resolution === "pro" && k3.body.sound === true, k3);
   const kf = extra.buildTask({ model: "x03", quality: "720p", prompt: "p", ratio: "9:16", duration: 5, images: ["https://x/i"] });
   ok("Kling V4 Flash: a first frame, and no shape with it", kf.body.images.length === 1 && !("aspect_ratio" in kf.body), kf);
+
+  // music "More options" (BeatAPI docs: custom mode for the Suno knobs; one price per song whatever the options)
+  const songIn = (model, prompt, options) => extra.buildTask({ model, quality: "Song", prompt, options: extra.cleanOptions(model, options, prompt) }).body.input;
+  const refused = (model, prompt, options) => { try { extra.cleanOptions(model, options, prompt); return false; } catch (e) { return e.status === 400; } };
+  let sg = songIn("x46", "dabke", null);
+  ok("Suno, no options: simple mode, as before", sg.prompt === "dabke" && sg.instrumental === false && !("custom_mode" in sg), sg);
+  sg = songIn("x46", "dabke", { instrumental: true });
+  ok("Suno Instrumental alone: still simple mode", sg.instrumental === true && !sg.custom_mode && sg.prompt === "dabke", sg);
+  sg = songIn("x46", "dabke", { lyrics: "la", title: "T", gender: "f", length: 120, weirdness: 30, style: 80, vocals: 60, variety: "2", exclude: "rock" });
+  ok("Suno with options: custom mode, description = style, lyrics = prompt, knobs 0-1", sg.custom_mode === true && sg.style === "dabke" && sg.prompt === "la" && sg.title === "T" && sg.vocal_gender === "f" && sg.duration === 120 && sg.weirdness_constraint === 0.3 && sg.style_weight === 0.8 && sg.audio_weight === 0.6 && sg.variety === 2 && sg.negative_tags === "rock", sg);
+  sg = songIn("x47", "dabke night", { instrumental: true, length: 90, gender: "m", vocals: 50 });
+  ok("Suno Instrumental + options: no lyrics, a title is made, no vocal settings", sg.custom_mode && !("prompt" in sg) && sg.title === "dabke night" && !("vocal_gender" in sg) && !("audio_weight" in sg) && sg.duration === 90, sg);
+  ok("Suno options without lyrics or Instrumental: refused clearly", refused("x46", "dabke", { gender: "m" }));
+  ok("Suno: description over 1,000 characters with options: refused", refused("x46", "a".repeat(1001), { lyrics: "x" }));
+  ok("Suno: duration out of range / variety not 0-4: refused", refused("x46", "d", { lyrics: "x", length: 500 }) && refused("x46", "d", { lyrics: "x", variety: "9" }));
+  ok("Suno Mini has no duration (BeatAPI ignores it there)", !("duration" in songIn("x48", "d", { lyrics: "x", length: 100 })));
+  sg = songIn("x49", "pop", { lyrics: "hi", title: "T", bpm: 110, seed: 7, length: 60 });
+  ok("Lyria 4: lyrics, title, BPM, seed; no duration (it picks its own length)", sg.lyrics === "hi" && sg.title === "T" && sg.bpm === 110 && sg.seed === 7 && !("duration" in sg), sg);
+  sg = songIn("x50", "pop", { instrumental: true, lyrics: "dropped", length: 90 });
+  ok("Lyria 3.5 Instrumental: written in the description, lyrics left out, duration sent", /^Instrumental/.test(sg.prompt) && !("lyrics" in sg) && sg.duration === 90, sg);
+  ok("models without options ignore them", extra.cleanOptions("x52", { lyrics: "x" }, "hi") === null && extra.cleanOptions("x02", { a: 1 }, "hi") === null);
+  ok("the page's option list has labels only, no BeatAPI field names", !/custom_mode|weirdness_constraint|style_weight|audio_weight|negative_tags|vocal_gender/.test(JSON.stringify(extra.DEFS.map((d) => d.options))) && extra.DEFS.find((d) => d.id === "x46").options.length === 10);
   const mx = extra.buildTask({ model: "x16", quality: "1080p", prompt: "p", ratio: "auto", duration: 6 });
   ok("MiniMax H3 Max: no shape setting at all", !("aspect_ratio" in mx.body) && mx.body.resolution === "1080p", mx);
   const hp = extra.buildTask({ model: "x07", quality: "720p", prompt: "@Image1 dances", ratio: "16:9", duration: 10, images: ["https://x/i"] });

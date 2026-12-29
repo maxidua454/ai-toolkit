@@ -7,6 +7,7 @@ import { upsertVideo, track, setFilter } from "./gallery.js";
 import { MENTION_RE, labelsFor, mentionValid, syncPrompt } from "./prompt.js";
 import { refIssue, renderRefs } from "./references.js";
 import { clearContinue } from "./options.js";
+import { optionValues, optionIssue } from "./songopts.js";
 import { refreshMe } from "./account.js";
 
 // ═════════ Estimate, hints, validation ═════════
@@ -34,6 +35,7 @@ function problems() {
   if (allRefs.some((r) => r.status === "uploading")) out.block = "Uploading references…";
   else if (allRefs.some((r) => r.status === "error")) out.block = "A reference failed to upload — tap it to retry, or remove it.";
   if (!out.block) out.block = refIssue();
+  if (!out.block) out.block = optionIssue();
   if (!out.block && M.needsImage && !state.refs.image.length) out.block = `${M.name} needs at least one reference image: add one with +`;
   const bad = [...els.prompt.value.matchAll(MENTION_RE)].filter((m) => !mentionValid(m[1], Number(m[2])));
   if (!out.block && bad.length) out.block = `${bad.map((m) => m[0]).join(", ")} doesn't match a reference you added.`;
@@ -91,6 +93,7 @@ async function generate() {
     },
     previousVideoId: state.continueFrom?.id || null,
     background: M.transparent && state.transparent ? "transparent" : null,
+    options: optionValues(),
   };
 
   state.generating = true;
