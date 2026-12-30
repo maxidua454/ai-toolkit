@@ -3,6 +3,7 @@ import { C, D, serverNow, $, esc, ICONS } from "./core/format.js";
 import { state } from "./core/state.js";
 import { sidebarStatus, rerender, route } from "./router.js";
 import "./actions.js";
+import "./ui/search.js";
 
 // ═════════ Init ═════════
 async function start() {

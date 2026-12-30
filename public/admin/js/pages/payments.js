@@ -157,4 +157,7 @@ document.addEventListener("input", (e) => {
   pf.q = e.target.value; const pos = e.target.selectionStart; redraw(); const s = $("#paySearch"); s.focus(); s.setSelectionRange(pos, pos);
 });
 
-export { renderPayments, readPayments, pendingCount };
+// for the menu search: read every tab, and open the tab a result is on
+const payTabs = { list: ["orders", "details", "coupons"], get: () => pf.tab, set: (t) => { pf.tab = t; } };
+
+export { renderPayments, readPayments, pendingCount, payTabs };

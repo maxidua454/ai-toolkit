@@ -63,3 +63,23 @@ body.admin .side .brand-mark { background: var(--surface-3); color: var(--text);
 .nav-group { margin: 14px 11px 4px; font: 600 10.5px var(--font, inherit); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
 .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side-foot { flex: 0 0 auto; }
+
+/* ───────── Search (top of the menu) ───────── */
+.side-search { position: relative; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; margin: 0 0 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--faint); transition: border-color .2s var(--ease); }
+.side-search:focus-within { border-color: var(--accent); color: var(--text); }
+.side-search input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 13px; }
+.side-search input::placeholder { color: var(--faint); }
+.side-search input::-webkit-search-cancel-button { display: none; }
+.side-search kbd { font: 500 10px var(--mono); color: var(--faint); padding: 2px 5px; border-radius: 5px; border: 1px solid var(--line); white-space: nowrap; }
+.side-search:focus-within kbd { display: none; }
+.search-results { position: absolute; top: calc(100% + 6px); left: 0; width: 340px; max-width: calc(100vw - 24px); max-height: 60vh; overflow-y: auto; z-index: 60; padding: 6px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line-2); box-shadow: 0 20px 50px rgba(0,0,0,.55); }
+.sr-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; color: var(--text); background: none; border: 0; cursor: pointer; }
+.sr-item b { font-size: 13px; font-weight: 500; }
+.sr-item small { font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sr-item:hover, .sr-item.is-on { background: var(--surface-2); }
+.sr-empty { padding: 12px 10px; font-size: 12.5px; color: var(--faint); }
+/* the setting you searched for lights up for a moment */
+.search-hit { animation: search-hit 2.4s var(--ease); border-radius: 10px; }
+@keyframes search-hit { 0%, 60% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 8px color-mix(in srgb, var(--accent) 22%, transparent); background-color: color-mix(in srgb, var(--accent) 8%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.side-nav > a, .nav-group { flex-shrink: 0; } /* on short screens the menu scrolls instead of squeezing */
+.side-search { flex-shrink: 0; }

@@ -81,4 +81,4 @@ addEventListener("hashchange", route);
 addEventListener("scroll", tipHide, { passive: true });
 $("#menuBtn").addEventListener("click", () => $("#side").classList.toggle("open"));
 
-export { sidebarStatus, rerender, route };
+export { sidebarStatus, rerender, route, PAGES };
