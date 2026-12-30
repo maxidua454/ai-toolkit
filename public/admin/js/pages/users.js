@@ -5,7 +5,7 @@ import { charts } from "../ui/charts.js";
 import { userCell, tile } from "../ui/parts.js";
 
 // Paid = at least one sale with money (free/test credits at $0 don't count).
-const paidIds = () => new Set((state.data.sales || []).filter((x) => Number(x.usd) > 0).map((x) => x.userId));
+const paidIds = () => new Set((state.data.payments || []).filter((x) => Number(x.paid) > 0).map((x) => x.userId));
 function filteredUsers() {
   const q = state.uf.q.trim().toLowerCase(), kind = state.uf.kind || "all", paid = kind === "paid" ? paidIds() : null;
   return state.data.users.filter((u) => (state.uf.status === "all" || u.status === state.uf.status)

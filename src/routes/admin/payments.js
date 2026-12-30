@@ -7,6 +7,7 @@ const { audit } = require("../../services/audit");
 const { settings, saveSettings } = require("../../services/settings");
 const { snapshot } = require("../../services/overview");
 const pay = require("../../services/payments");
+const money = require("../../services/money");
 
 router.get("/orders/:id/proof", wrap(async (req, res) => {
   const p = await pay.getProof(String(req.params.id));
@@ -23,6 +24,9 @@ router.post("/orders/:id/review", wrap(async (req, res) => {
   if (status === "rejected" && !note) throw httpErr(400, "Write a short reason: the customer sees it");
   o.status = status; o.note = status === "pending" ? "" : note; o.reviewedAt = status === "pending" ? null : now();
   await pay.saveOrder(o);
+  // An approved order is a payment in the customer's history (one per order, whatever is clicked)
+  if (status === "approved") await money.record(o.userId, { at: o.at, currency: o.amount.currency, paid: Number(o.amount.value) || 0, discount: Math.max(0, (Number(o.amount.list) || 0) - (Number(o.amount.value) || 0)), credits: Number(o.plan.credits) || 0, usd: Number(String(o.plan.price || "").replace(/[^\d.]/g, "")) || null, note: `${o.plan.name} pack${o.coupon ? ` · coupon ${o.coupon.code}` : ""}` }, "order", "m_" + o.id);
+  else await money.deletePayment("m_" + o.id);
   await audit("payments", `Payment ${WORD[status]}`, o.name, `${o.plan.name} · ${o.amount.currency} ${Number(o.amount.value).toLocaleString("en-US")}${note ? ` · “${note}”` : ""}`);
   res.json(await snapshot());
 }));

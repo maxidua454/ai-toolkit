@@ -16,6 +16,7 @@ async function snapshot() {
   ]);
   const orders = await require("./payments").recentOrders(300); // payments sent for review (no screenshots here)
   const coupons = await require("./coupons").allCoupons(); // admin → Payments → Coupons (uses are counted from orders in the page)
+  const money = require("./money"), [payments, fx, beat] = await Promise.all([money.allPayments(), money.fx(), require("./beatAccount").status()]); // admin → Money
   const apiKeys = (await require("./apiKeys").allKeys()).map(require("./apiKeys").adminView); // admin → API keys (never the keys themselves)
   const withCredits = Object.keys(periods), usage = await store.usage(withCredits.map((id) => periods[id].id)), t = now();
   const creditsOf = Object.fromEntries(withCredits.map((id, i) => {
@@ -27,7 +28,7 @@ async function snapshot() {
     removed: Object.fromEntries(users.filter((u) => u.status === "removed").map((u) => [u.id, u.name])),
     defaults: { site: DEFAULT_SITE, catalog: DEFAULT_CATALOG, home: DEFAULT_HOME }, realNames: REAL_NAMES,
     videos: videos.map((v) => ({ ...v, model: modelOf(v), kie: { ...v.kie, raw: undefined } })),
-    topups, sales, orders, coupons, apiKeys, audit: auditList, settings: { ...s, rates: getRates() }, minRates: costs.allMinRates(), unitCosts: costs.allUnitCosts(),
+    topups, sales, payments, fx, beat, orders, coupons, apiKeys, audit: auditList, settings: { ...s, rates: getRates() }, minRates: costs.allMinRates(), unitCosts: costs.allUnitCosts(),
     // the extra models: what each accepts (for the admin page) and, admin only, real name and today's BeatAPI price
     extras: extra.DEFS, extraInfo: extra.adminInfo(), pricesAt: extra.lastRefresh(),
     // no key yet: no balance (an older saved number would belong to another account)

@@ -24,6 +24,7 @@ loadKieKey().catch((e) => console.error("[kie key]", e.message)).then(() => app.
   if (!process.env.ADMIN_PASSWORD) console.warn("⚠ ADMIN_PASSWORD not set — the admin panel is locked");
   refreshBalance().catch((e) => console.error("[balance]", e.message));
   startBalanceChecks();
+  require("./src/services/beatAccount").startTopupSync(); // BeatAPI top-ups, if the account token is saved
   startTracker();
   scheduleExpiry().catch((e) => console.error("[expiry]", e.message));
   setInterval(() => loadKieKey().catch(() => {}), 60000).unref(); // only does something if the first try failed

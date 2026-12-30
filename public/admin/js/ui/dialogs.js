@@ -57,6 +57,29 @@ function wireDuration(p) {
 // What the server gets: an exact end if one was chosen, else amount + unit
 const readDuration = (fd) => !fd.get("endsAt") && fd.get("unit") === D.NEVER ? { unit: D.NEVER } : fd.get("endsAt") ? { endsAt: new Date(fd.get("endsAt")).getTime() } : { amount: Number(fd.get("amount")), unit: String(fd.get("unit")) };
 
+// What the customer paid: amount + currency (INR / LKR / USD) + discount; shown in dollars as you type.
+const CUR = ["INR", "LKR", "USD"], SIGN = { INR: "₹", LKR: "Rs ", USD: "$" };
+const fx = () => state.data.fx || { INR: 100, LKR: 360, USD: 1 };
+function paidFields(p, { paid = "", currency = "INR", discount = "", usd = "", label = "Amount paid" } = {}) {
+  return `<div class="form-row"><label for="${p}Paid">${label}</label>
+      <div class="dur-row"><input class="field" id="${p}Paid" name="paid" type="number" min="0" step="any" placeholder="0" value="${esc(paid)}">
+      <select class="select" id="${p}Cur" name="currency" aria-label="Currency">${CUR.map((c) => `<option value="${c}"${c === currency ? " selected" : ""}>${c}</option>`).join("")}</select></div></div>
+    <div class="form-row" id="${p}UsdRow"><label for="${p}Usd">Value in USD <small class="dim">(the pack's $ price, e.g. 4.99; empty = worked out with the rate)</small></label><input class="field" id="${p}Usd" name="usd" type="number" min="0" step="any" value="${esc(usd ?? "")}"></div>
+    <div class="form-row"><label for="${p}Disc">Discount given <small class="dim">(optional, same currency)</small></label><input class="field" id="${p}Disc" name="discount" type="number" min="0" step="any" placeholder="0" value="${esc(discount)}"></div>
+    <div class="preview-line" id="${p}PaidLine"></div>`;
+}
+function wirePaid(p) {
+  const show = () => {
+    const paid = parseFloat($("#" + p + "Paid").value) || 0, disc = parseFloat($("#" + p + "Disc").value) || 0, c = $("#" + p + "Cur").value, r = fx()[c] || 1;
+    const usdIn = $("#" + p + "Usd"), typed = usdIn.value !== "" && c !== "USD";
+    $("#" + p + "UsdRow").hidden = c === "USD"; usdIn.placeholder = paid ? (paid / r).toFixed(2) : "e.g. 4.99";
+    const t = (n) => `${SIGN[c]}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+    $("#" + p + "PaidLine").innerHTML = paid || disc ? `= <b>${money(typed ? parseFloat(usdIn.value) || 0 : paid / r)}</b>${c === "USD" ? "" : typed ? " on record" : ` at 1 USD = ${n0(r)} ${c}`}${disc ? ` · full price ${t(paid + disc)}, ${t(disc)} off (${Math.round(disc / (paid + disc) * 100)}%)` : ""}` : "Free (nothing paid)";
+  };
+  ["Paid", "Cur", "Disc", "Usd"].forEach((k) => $("#" + p + k).addEventListener("input", show)); show();
+}
+const readPaid = (fd) => ({ paid: Number(fd.get("paid") || 0), currency: String(fd.get("currency")), discount: Number(fd.get("discount") || 0), usd: fd.get("currency") === "USD" || fd.get("usd") === "" || fd.get("usd") == null ? null : Number(fd.get("usd")) });
+
 function weekDialog(uid) {
   const u = state.data.users.find((x) => x.id === uid); if (!u) return;
   const st = state.data.settings, s = stats();
@@ -65,19 +88,19 @@ function weekDialog(uid) {
     <p>${hasCredits(u) && u.credits.left ? `<b>The ${n0(u.credits.left)} credits they have left will be lost</b>: this starts fresh now. To keep them, use "Change credits" instead.` : "They start now."}</p>
     <div class="form-row"><label for="wkCredits">Credits</label><input class="field" id="wkCredits" name="credits" type="number" min="1" max="1000000" step="1" required value="${st.packageCredits}"></div>
     ${durationFields("wk", st.packageAmount, st.packageUnit)}
-    <div class="form-row"><label for="wkUsd">Amount paid (USD)</label><input class="field" id="wkUsd" name="usd" type="number" min="0" step="0.01" required value="${st.packageUsd}"></div>
+    ${paidFields("wk")}
     <div class="preview-line" id="wkPreview"></div>
     <div class="form-row"><label for="wkNote">Note (optional)</label><input class="field" id="wkNote" name="note" maxlength="140"></div>
     <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn primary">Start now</button></div>`,
     async (fd) => {
-      state.data = await state.api.startCredits(uid, { credits: Number(fd.get("credits")), ...readDuration(fd), usd: parseFloat(fd.get("usd")), note: String(fd.get("note") || "").trim() });
+      state.data = await state.api.startCredits(uid, { credits: Number(fd.get("credits")), ...readDuration(fd), ...readPaid(fd), note: String(fd.get("note") || "").trim() });
       toast(`${u.name} has ${n0(fd.get("credits"))} credits`, "ok"); rerender();
     });
   const upd = () => {
-    const c = parseInt($("#wkCredits").value, 10) || 0, paid = parseFloat($("#wkUsd").value) || 0, cost = c * API_PER_CREDIT * s.costPerCredit;
+    const c = parseInt($("#wkCredits").value, 10) || 0, paid = $("#wkUsd").value !== "" && $("#wkCur").value !== "USD" ? parseFloat($("#wkUsd").value) || 0 : (parseFloat($("#wkPaid").value) || 0) / (fx()[$("#wkCur").value] || 1), cost = c * API_PER_CREDIT * s.costPerCredit;
     $("#wkPreview").innerHTML = `Costs you at most <b>${money(cost)}</b> (${n0(c * API_PER_CREDIT)} API credits) · profit at least <b${paid < cost ? ' style="color:var(--danger)"' : ""}>${money(paid - cost)}</b>`;
   };
-  ["wkCredits", "wkUsd"].forEach((id) => $("#" + id).addEventListener("input", upd)); upd();
+  ["wkCredits", "wkPaid", "wkCur", "wkUsd"].forEach((id) => $("#" + id).addEventListener("input", upd)); upd(); wirePaid("wk");
   wireDuration("wk");
 }
 const forInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 19);
@@ -92,6 +115,7 @@ function adjustDialog(uid) {
     <div class="form-row"><label for="adAmt">Credits</label><input class="field" id="adAmt" name="amount" type="number" step="1" min="0" max="1000000" placeholder="leave empty to change only the time limit">
       <div class="quick">${[100, 500, 1000, 5000, 12000].map((n) => `<button type="button" data-q="${n}">${n0(n)}</button>`).join("")}</div></div>
     <div class="preview-line" id="adPreview"></div>
+    <div id="adPay">${paidFields("ad", { label: "Paid for these credits? (leave empty if free)" })}</div>
     <div class="form-row"><label>Time limit</label>
       <div class="seg" id="adLim"><button type="button" data-v="keep" class="is-on">Keep as is</button><button type="button" data-v="start">Start from now</button><button type="button" data-v="exact">Exact end</button><button type="button" data-v="none">No time limit</button></div>
       <input type="hidden" name="lim" value="keep">
@@ -104,6 +128,7 @@ function adjustDialog(uid) {
     <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn primary">Save</button></div>`,
     async (fd) => {
       const change = { mode: fd.get("mode"), amount: fd.get("amount") === "" ? null : Number(fd.get("amount")), note: String(fd.get("note") || "").trim() };
+      if (change.mode === "add") Object.assign(change, readPaid(fd));
       const lim = fd.get("lim");
       if (lim === "start") change.limit = { amount: Number(fd.get("limAmount")), unit: String(fd.get("limUnit")) };
       if (lim === "exact") { const e = new Date(fd.get("end")).getTime(); if (!Number.isFinite(e)) throw new Error("Choose the end date and time"); change.endsAt = e; }
@@ -116,7 +141,9 @@ function adjustDialog(uid) {
   const upd = () => {
     const a = Math.max(0, parseInt(amt.value, 10) || 0), m = mode.value, after = amt.value === "" ? real : m === "set" ? a : m === "add" ? real + a : real - a;
     $("#adPreview").innerHTML = `<b>${n0(real)}</b> → <b${after < 0 ? ' style="color:var(--danger)"' : ""}>${n0(after)}</b> credits`;
+    $("#adPay").hidden = m !== "add";
   };
+  wirePaid("ad");
   $("#adMode").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; $$("#adMode button").forEach((x) => x.classList.toggle("is-on", x === b)); mode.value = b.dataset.v; upd(); });
   form.querySelector(".quick").addEventListener("click", (e) => { const q = e.target.closest("[data-q]"); if (q) { amt.value = q.dataset.q; upd(); } });
   amt.addEventListener("input", upd); upd();
@@ -154,13 +181,13 @@ function addUserDialog() {
     <div class="form-row"><label for="nuPass">Password</label><input class="field" id="nuPass" name="password" type="text" minlength="6" required value="${esc(randomPassword())}"><small>They sign in with their email and this password. Send it to them.</small></div>
     <div class="form-row"><label for="nuCredits">Credits (0 = none yet)</label><input class="field" id="nuCredits" name="credits" type="number" min="0" max="1000000" step="1" value="0" required><small>Your package: ${n0(state.data.settings.packageCredits)}</small></div>
     ${durationFields("nu", state.data.settings.packageAmount, state.data.settings.packageUnit)}
-    <div class="form-row"><label for="nuUsd">Amount paid (USD)</label><input class="field" id="nuUsd" name="usd" type="number" min="0" step="0.01" value="0" required></div>
+    ${paidFields("nu")}
     <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn primary">Add user</button></div>`,
     async (fd) => {
-      state.data = await state.api.addUser({ name: String(fd.get("name")).trim(), email: String(fd.get("email")).trim(), password: String(fd.get("password")), credits: Number(fd.get("credits")), ...readDuration(fd), usd: parseFloat(fd.get("usd")) });
+      state.data = await state.api.addUser({ name: String(fd.get("name")).trim(), email: String(fd.get("email")).trim(), password: String(fd.get("password")), credits: Number(fd.get("credits")), ...readDuration(fd), ...readPaid(fd) });
       toast("User added", "ok"); rerender();
     });
-  wireDuration("nu");
+  wireDuration("nu"); wirePaid("nu");
 }
 function randomPassword() {
   const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -215,4 +242,38 @@ function topupDialog() {
   $("#tuUsd").addEventListener("input", () => { const u = parseFloat($("#tuUsd").value); if (u > 0) $("#tuCredits").value = Math.round(u / 0.005); upd(); });
 }
 
-export { closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog };
+// Add a payment (or change one): customer, amount, currency, discount, credits, date, note.
+function paymentDialog(id) {
+  const p = id ? (state.data.payments || []).find((x) => x.id === id) : null; if (id && !p) return;
+  const users = [...state.data.users].sort((a, b) => a.name.localeCompare(b.name));
+  openDialog(`
+    <h3>${p ? "Change payment" : "Add payment"}</h3><p>${p ? "This only corrects the record: the customer's credits don't change." : "Every payment is a new line, so a customer who buys again is counted again."}</p>
+    <div class="form-row"><label for="pmUser">Customer</label>${p ? `<input class="field" value="${esc((users.find((u) => u.id === p.userId) || { name: "Removed customer" }).name)}" disabled>`
+      : `<select class="select" id="pmUser" name="userId" required><option value="">Choose…</option>${users.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.email)}</option>`).join("")}</select>`}</div>
+    ${paidFields("pm", p ? { paid: p.paid, currency: p.currency, discount: p.discount || "", usd: p.usd } : {})}
+    <div class="form-row"><label for="pmCredits">Credits ${p ? "(on record)" : "bought"}</label><input class="field" id="pmCredits" name="credits" type="number" min="0" max="1000000" step="1" value="${p ? p.credits || 0 : ""}" placeholder="e.g. 3000"></div>
+    ${p ? "" : `<label class="cp-pack"><input type="checkbox" name="addCredits" id="pmAdd" checked> Add these credits to the customer now <small class="dim">(added to what they have; nothing is lost)</small></label>`}
+    <div class="form-row"><label for="pmAt">Date paid</label><input class="field" id="pmAt" name="at" type="datetime-local" step="60" value="${forInput(p ? p.at : serverNow()).slice(0, 16)}"></div>
+    <div class="form-row"><label for="pmNote">Note (optional)</label><input class="field" id="pmNote" name="note" maxlength="140" value="${esc(p?.note || "")}" placeholder="e.g. Pro pack, WhatsApp, 10% off"></div>
+    <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn primary">${p ? "Save" : "Add payment"}</button></div>`,
+    async (fd) => {
+      const at = new Date(fd.get("at")).getTime();
+      const body = { ...readPaid(fd), credits: Number(fd.get("credits") || 0), note: String(fd.get("note") || "").trim(), at: Number.isFinite(at) ? at : undefined };
+      if (!(body.paid > 0 || body.discount > 0)) throw new Error("Enter the amount paid");
+      if (p) state.data = await state.api.call("PUT", `/money/${encodeURIComponent(p.id)}`, body);
+      else state.data = await state.api.call("POST", "/money", { ...body, userId: String(fd.get("userId")), addCredits: fd.get("addCredits") === "on" });
+      toast(p ? "Payment saved" : "Payment added", "ok"); rerender();
+    });
+  wirePaid("pm");
+}
+// Connect the BeatAPI account with a read-only personal access token (nap_…)
+function beatTokenDialog() {
+  openDialog(`
+    <h3>Connect your BeatAPI account</h3><p>Then every top-up you pay on BeatAPI shows here by itself, with the exact amount. The token can only read: it can't spend or change anything.</p>
+    <ol class="small-p" style="margin:0 0 12px 18px;line-height:1.7"><li>BeatAPI dashboard → <b>Account security</b> → <b>Create personal token</b></li><li>Tick <b>wallet:read</b>, <b>usage:read</b> and <b>profile:read</b> only · expiry <b>Never</b></li><li>Copy the token (starts with <span class="mono">nap_</span>) and paste it below</li></ol>
+    <div class="form-row"><label for="btTok">Personal access token</label><input class="field mono" id="btTok" name="token" type="password" autocomplete="off" required placeholder="nap_…"></div>
+    <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn primary">Check and connect</button></div>`,
+    async (fd) => { state.data = await state.api.call("POST", "/beat-token", { token: String(fd.get("token")).trim() }); toast("BeatAPI account connected", "ok"); rerender(); });
+}
+
+export { paymentDialog, beatTokenDialog, closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog };

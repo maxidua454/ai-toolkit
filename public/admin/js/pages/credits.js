@@ -4,6 +4,15 @@ import { state, stats, creditsPerDay } from "../core/state.js";
 import { lineChart, chartPanel, charts } from "../ui/charts.js";
 import { userCell, tile } from "../ui/parts.js";
 
+// Connected BeatAPI account: top-ups come in by themselves (checked every 10 minutes)
+// a top-up typed by hand that BeatAPI also lists (same amount, within 2 days)
+const twin = (t, all) => all.some((x) => x.source === "beatapi" && Math.abs(x.usd - t.usd) < 0.01 && Math.abs(x.at - t.at) < 2 * DAY);
+function beatBox(b) {
+  if (!b?.connected) return `<div class="alert warn" style="margin-bottom:12px">${ICONS.warn}<div><b>Top-ups are typed by hand.</b> Connect your BeatAPI account and every top-up comes in by itself, with the exact amount paid.<div style="margin-top:8px"><button class="btn sm primary" id="beatConnect">Connect BeatAPI account</button></div></div></div>`;
+  return `<div class="alert ${b.error ? "bad" : "ok"}" style="margin-bottom:12px">${b.error ? ICONS.warn : ICONS.ok}<div><b>${b.error ? "BeatAPI account: last check failed" : "BeatAPI account connected"}</b> · token …${esc(b.end || "")}<br>
+    ${b.error ? esc(b.error) : "Top-ups come in by themselves, checked every 10 minutes."}${b.lastSync ? ` Last check ${esc(fmtDT(b.lastSync))}.` : ""} Delete any top-up you also typed by hand, so it isn't counted twice.
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="beatSync">${ICONS.refresh}Check now</button><button class="btn sm ghost" id="beatConnect">Change token</button><button class="btn sm danger-ghost" id="beatRemove">Disconnect</button></div></div></div>`;
+}
 function renderCredits() {
   const d = state.data, s = stats();
   const diff = d.kie.balance - s.expectedBalance;
@@ -48,9 +57,10 @@ function renderCredits() {
     </div>
     <div class="grid g-2">
       <section class="panel">
-        <div class="panel-head"><div><h3>Top-ups</h3><p>Credits you bought on BeatAPI, and what you paid</p></div><span class="spacer"></span><button class="btn sm primary" id="addTopup">${ICONS.plus}Record top-up</button></div>
-        <div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Credits</th><th class="num">Paid</th><th class="num">Per credit</th><th>Note</th></tr></thead>
-        <tbody>${[...d.topups].sort((a, b) => b.at - a.at).map((t) => `<tr><td class="when">${esc(fmtDate(t.at))}<small>${esc(fmtTime(t.at))}</small></td><td class="num">${n0(t.credits)}</td><td class="num">${money(t.usd)}</td><td class="num">${money(t.usd / t.credits)}</td><td class="dim">${esc(t.note || "")}</td></tr>`).join("")}</tbody></table></div>
+        <div class="panel-head"><div><h3>Top-ups</h3><p>Credits you bought on BeatAPI, and what you paid</p></div><span class="spacer"></span><button class="btn sm${d.beat?.connected ? "" : " primary"}" id="addTopup">${ICONS.plus}Record by hand</button></div>
+        ${beatBox(d.beat)}
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Credits</th><th class="num">Paid</th><th class="num">Per credit</th><th>From</th><th>Note</th><th></th></tr></thead>
+        <tbody>${d.topups.length ? [...d.topups].sort((a, b) => b.at - a.at).map((t) => `<tr><td class="when">${esc(fmtDate(t.at))}<small>${esc(fmtTime(t.at))}</small></td><td class="num">${n0(t.credits)}</td><td class="num">${money(t.usd)}</td><td class="num">${money(t.usd / t.credits)}</td><td>${t.source === "beatapi" ? '<span class="pill ok">BeatAPI</span>' : twin(t, d.topups) ? '<span class="pill warn" title="BeatAPI has a top-up of the same amount within 2 days: delete this one if it is the same">by hand · same as BeatAPI?</span>' : '<span class="dim">by hand</span>'}</td><td class="dim">${esc(t.note || "")}</td><td><button class="btn sm danger-ghost" data-topup-del="${esc(t.id)}">Delete</button></td></tr>`).join("") : `<tr class="empty-row"><td colspan="7">No top-ups yet.</td></tr>`}</tbody></table></div>
       </section>
       <section class="panel">
         <div class="panel-head"><div><h3>Usage by user</h3><p>Last 30 days</p></div></div>

@@ -1,5 +1,6 @@
 // Side panel with one video or one user.
 import { D, fmtWhen, serverNow, C, DAY, API_PER_CREDIT, MODELS, ago, modelOf, isImage, hasCredits, $, esc, now, isActive, n0, money, fmtDT, fmtDate, fmtTime, fmtDur, ICONS } from "../core/format.js";
+import { paymentsOf, paidUsd, usdOf, local } from "../pages/money.js";
 import { state, stats, userStats, removedName } from "../core/state.js";
 import { statusBadge, userCell, endAt, tile } from "./parts.js";
 
@@ -74,14 +75,14 @@ function showVideo(id) {
 const profiles = new Map();
 function profileHTML(u, p) {
   const tools = {}; for (const v of p.videos) (tools[v.model] ||= { n: 0, failed: 0, credits: 0 }), tools[v.model].n++, v.status === "failed" ? tools[v.model].failed++ : (tools[v.model].credits += v.credits);
-  const toolList = Object.entries(tools).sort((a, b) => b[1].n - a[1].n), spent = p.sales.reduce((s, x) => s + (x.usd || 0), 0);
+  const toolList = Object.entries(tools).sort((a, b) => b[1].n - a[1].n), pays = paymentsOf(u.id), spent = paidUsd(u.id);
   const last = p.logins[0], name = (m) => MODELS[m]?.name || m;
   return `
     <div class="d-section"><div class="section-label">Activity</div><dl class="kv">
       <dt>Last seen</dt><dd>${esc(p.lastSeen ? `${ago(p.lastSeen)} · ${fmtDT(p.lastSeen, false)}` : "not yet")}</dd>
       <dt>Account made by</dt><dd class="text">${u.signedUp ? "Themselves (sign-up page)" : "You (admin)"}</dd>
       <dt>Last device</dt><dd class="text">${esc(last ? `${last.device}${last.phone ? " (phone)" : ""}` : "—")}</dd>
-      <dt>Total paid</dt><dd>${money(spent)} · ${n0(p.sales.length)} purchase${p.sales.length === 1 ? "" : "s"}</dd>
+      <dt>Total paid</dt><dd>${money(spent)} · ${n0(pays.length)} payment${pays.length === 1 ? "" : "s"}${pays.some((x) => x.discount) ? ` · ${money(pays.reduce((s, x) => s + usdOf(x, "discount"), 0))} discount` : ""}</dd>
       <dt>Generations</dt><dd>${n0(p.videos.length)} · ${n0(p.videos.filter((v) => v.status === "failed").length)} failed</dd>
       <dt>Credits spent</dt><dd>${n0(p.videos.filter((v) => v.status !== "failed" && !v.givenBack).reduce((s, v) => s + v.credits, 0))}</dd>
     </dl></div>
@@ -91,8 +92,8 @@ function profileHTML(u, p) {
     <div class="d-section"><div class="section-label">All prompts (${n0(p.videos.length)})</div>
       ${p.videos.length ? `<div class="prompt-list">${p.videos.map((v) => `<div class="prompt-item" data-video="${esc(v.id)}"><div class="pi-meta">${esc(fmtDT(v.requestedAt, false))} · ${esc(name(v.model))} · <span class="st ${esc(v.status)}"><i></i>${esc(v.status)}</span> · ${n0(v.credits)} credits</div><div class="pi-text">${esc(v.prompt)}</div></div>`).join("")}</div>` : `<div class="tile-foot">No prompts yet.</div>`}
     </div>
-    <div class="d-section"><div class="section-label">Purchases</div>
-      ${p.sales.length ? `<div class="table-wrap"><table class="tbl"><tbody>${[...p.sales].reverse().map((x) => `<tr><td class="when">${esc(fmtDate(x.at))}<small>${esc(fmtTime(x.at))}</small></td><td>${n0(x.credits)} credits</td><td class="num">${money(x.usd)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">No purchases yet.</div>`}
+    <div class="d-section"><div class="section-label">Payments</div>
+      ${pays.length ? `<div class="table-wrap"><table class="tbl"><tbody>${[...pays].reverse().map((x) => `<tr><td class="when">${esc(fmtDate(x.at))}<small>${esc(fmtTime(x.at))}</small></td><td>${x.credits ? `${n0(x.credits)} credits` : ""}</td><td class="num">${esc(local(x.currency, x.paid))}${x.discount ? ` <small class="dim">${esc(local(x.currency, x.discount))} off</small>` : ""}</td><td class="num">${money(usdOf(x))}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">No payments yet (free credits only).</div>`}
     </div>
     <div class="d-section"><div class="section-label">Sign-in history</div>
       ${p.logins.length ? `<div class="table-wrap"><table class="tbl"><tbody>${p.logins.map((l) => `<tr><td class="when">${esc(fmtDate(l.at))}<small>${esc(fmtTime(l.at))}</small></td><td>${esc(l.how)}</td><td class="dim">${esc(l.device)}${l.phone ? " · phone" : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="tile-foot">No sign-ins recorded yet.</div>`}
@@ -130,11 +131,11 @@ function showUser(id) {
       <dt>Started</dt><dd>${esc(fmtWhen(u.credits.startsAt))}</dd>
       <dt>Ends</dt><dd>${u.credits.endsAt == null ? "No time limit" : esc(fmtWhen(u.credits.endsAt))}</dd>
       <dt>Length</dt><dd class="text">${esc(u.credits.endsAt == null ? "No time limit" : u.credits.length || `${u.credits.days} days`)}</dd>
-      <dt>Paid</dt><dd>${money(u.credits.usd)}</dd>
-      <dt>Credits used or reserved</dt><dd>${n0(u.credits.used)}</dd>
-      <dt>BeatAPI cost so far</dt><dd>${money(u.credits.cost * s.costPerCredit)}</dd>
-      <dt>Profit so far</dt><dd>${money(u.credits.usd - u.credits.cost * s.costPerCredit)}</dd>
-      <dt>Profit if they use every credit</dt><dd>at least ${money(u.credits.usd - (u.credits.cost + (u.credits.expired ? 0 : u.credits.left * API_PER_CREDIT)) * s.costPerCredit)}</dd>
+      <dt>Paid in total</dt><dd>${money(paidUsd(u.id))}</dd>
+      <dt>Credits used or reserved</dt><dd>${n0(Math.max(0, u.credits.used))}</dd>
+      <dt>BeatAPI cost so far</dt><dd>${money(us.credits * s.costPerCredit)}</dd>
+      <dt>Profit so far</dt><dd>${money(paidUsd(u.id) - us.credits * s.costPerCredit)}</dd>
+      <dt>Profit if they use every credit</dt><dd>at least ${money(paidUsd(u.id) - (us.credits + (u.credits.expired ? 0 : u.credits.left * API_PER_CREDIT)) * s.costPerCredit)}</dd>
     </dl></div>` : ""}
     <div class="d-section"><div class="section-label">Account</div><dl class="kv">
       <dt>Email</dt><dd>${esc(u.email)}</dd>

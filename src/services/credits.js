@@ -4,6 +4,7 @@ const { httpErr } = require("../lib/http");
 const { now, uid } = require("../lib/util");
 const { audit } = require("./audit");
 const { recheckTopup } = require("./topup");
+const money = require("./money");
 const { UNITS, NEVER, isEnded, MIN_MS, MAX_MS, addDuration, describe } = require("../../public/shared/duration");
 
 // Exact to the millisecond: from endsAt on, there are no credits left.
@@ -21,10 +22,19 @@ async function creditState(uid, period) {
 //   { amount, unit }  e.g. 24 hours, 90 minutes, 1 month (counted from the moment it is saved)
 //   { endsAt }        an exact moment (ms, UTC)
 //   { days }          older forms and scripts
+// What was paid: { paid, currency (INR/LKR/USD), discount } — or the older { usd }.
+function readPaid(b) {
+  if (b?.paid == null && b?.currency == null) {
+    const usd = Number(b?.usd ?? 0);
+    if (!(usd >= 0)) throw httpErr(400, "Enter the amount paid (0 is fine)");
+    return { paid: usd, currency: "USD", discount: 0 };
+  }
+  const x = money.readPayment({ paid: b.paid === "" ? 0 : b.paid, currency: b.currency, discount: b.discount, usd: b.usd });
+  return { paid: x.paid, currency: x.currency, discount: x.discount, usd: x.usd };
+}
 function readGrant(b) {
-  const credits = Number(b?.credits), usd = Number(b?.usd);
+  const credits = Number(b?.credits), pay = readPaid(b);
   if (!(Number.isInteger(credits) && credits >= 1 && credits <= 1e6)) throw httpErr(400, "Enter the number of credits");
-  if (!(usd >= 0)) throw httpErr(400, "Enter the amount paid (0 is fine)");
   let span;
   if (b?.endsAt != null && b.endsAt !== "") {
     const endsAt = Number(b.endsAt);
@@ -44,7 +54,7 @@ function readGrant(b) {
     if (!(Number.isInteger(days) && days >= 1)) throw httpErr(400, "Enter how long the credits last");
     span = { amount: days, unit: "days" };
   }
-  return { credits, usd, span, note: String(b?.note || "").trim().slice(0, 140) };
+  return { credits, pay, span, note: String(b?.note || "").trim().slice(0, 140) };
 }
 const checkEnd = (endsAt, t, min = MIN_MS) => {
   if (!Number.isFinite(endsAt)) throw httpErr(400, "Choose a valid end date and time");
@@ -54,20 +64,22 @@ const checkEnd = (endsAt, t, min = MIN_MS) => {
 const utc = (ms) => new Date(ms).toISOString().slice(0, 19).replace("T", " ") + " UTC";
 
 // Starts fresh credits right now; unused ones from before end here.
-async function giveCredits(u, { credits, usd, span, note }) {
+async function giveCredits(u, { credits, pay = { paid: 0, currency: "USD", discount: 0 }, span, note }) {
   if (!(await store.claim("grant:" + u.id, 30))) throw httpErr(409, "Already being saved");
   try {
-    const t = now(), old = await store.getPeriod(u.id);
+    const t = now(), old = await store.getPeriod(u.id), fx = await money.fx(), usd = Math.round(money.usdOf(pay, fx) * 100) / 100;
     if (old && t - old.startsAt < 5000) throw httpErr(409, "Credits were given a moment ago");
     const endsAt = span.never ? null : span.endsAt ?? addDuration(t, span.amount, span.unit);
     if (endsAt != null) checkEnd(endsAt, t);
     const length = span.never ? "no time limit" : span.endsAt == null ? describe(span.amount, span.unit) : `until ${utc(endsAt)}`;
     const p = { id: uid("p"), credits, usd, startsAt: t, endsAt, length, days: endsAt == null ? null : +((endsAt - t) / 864e5).toFixed(2), note };
     await store.savePeriod(u.id, p);
-    await store.addSale({ id: uid("s"), at: t, userId: u.id, type: "credits", credits, length, days: p.days, endsAt, usd, note, periodId: p.id });
-    await audit("allowance", old ? "Credits renewed" : "Credits given", u.name, `${credits.toLocaleString("en-US")} credits ${span.never ? "· no time limit" : `${span.endsAt == null ? "for " : ""}${length} · ends ${utc(endsAt)}`} · $${usd.toFixed(2)}${note ? ` · “${note}”` : ""}`);
+    const sale = { id: uid("s"), at: t, userId: u.id, type: "credits", credits, length, days: p.days, endsAt, usd, note, periodId: p.id };
+    await store.addSale(sale);
+    await money.record(u.id, { ...pay, credits, note, at: t }, "grant", "m_" + sale.id); // same id as the old copy: never twice
+    await audit("allowance", old ? "Credits renewed" : "Credits given", u.name, `${credits.toLocaleString("en-US")} credits ${span.never ? "· no time limit" : `${span.endsAt == null ? "for " : ""}${length} · ends ${utc(endsAt)}`} · ${pay.paid || pay.discount ? money.amountText(pay) : "free"}${note ? ` · “${note}”` : ""}`);
   } finally { await store.unclaim("grant:" + u.id).catch(() => {}); }
   recheckTopup();
 }
 
-module.exports = { creditState, readGrant, giveCredits, checkEnd, utc };
+module.exports = { creditState, readPaid, readGrant, giveCredits, checkEnd, utc };

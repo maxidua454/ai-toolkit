@@ -7,7 +7,7 @@ import { closeDrawer, showVideo, showUser } from "./ui/drawer.js";
 import { siteForm, readSite, updatePreview } from "./pages/site.js";
 import { homeForm, readHome } from "./pages/home.js";
 import { modelsForm, readModels, updateMargin } from "./pages/models.js";
-import { closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog } from "./ui/dialogs.js";
+import { closeDialog, quickLimit, weekDialog, adjustDialog, addUserDialog, passwordDialog, editUserDialog, adminPasswordDialog, kieKeyDialog, topupDialog, paymentDialog, beatTokenDialog } from "./ui/dialogs.js";
 import { rerender } from "./router.js";
 import { reloadAnalytics } from "./pages/analytics.js";
 import { readPayments } from "./pages/payments.js";
@@ -54,8 +54,25 @@ document.addEventListener("click", async (e) => {
     let note = "";
     if (status === "rejected") { note = prompt("Why is it rejected? The customer sees this.", "We couldn't find this payment. Please check and send it again."); if (note == null) return; if (!note.trim()) return toast("Write a short reason", "warn"); }
     rv.disabled = true;
-    try { state.data = await state.api.reviewOrder(id, status, note); toast(status === "approved" ? "Approved. Now add the credits on the customer's page" : status === "rejected" ? "Rejected: the customer sees the reason" : "Back to waiting", "ok"); rerender(); }
+    try { state.data = await state.api.reviewOrder(id, status, note); toast(status === "approved" ? "Approved and recorded under Money. Now add the credits on the customer's page (leave the amount paid empty)" : status === "rejected" ? "Rejected: the customer sees the reason" : "Back to waiting", "ok"); rerender(); }
     catch (err) { toast(err.message, "err"); rv.disabled = false; }
+    return;
+  }
+  // Money: change / delete a payment line
+  const pl = e.target.closest("tr[data-pay-id]");
+  if (pl && e.target.closest("[data-pay-edit]")) return paymentDialog(pl.dataset.payId);
+  if (pl && e.target.closest("[data-pay-del]")) {
+    const p = state.data.payments.find((x) => x.id === pl.dataset.payId), u = state.data.users.find((x) => x.id === p?.userId);
+    if (!p || !confirm(`Delete this payment${u ? ` from ${u.name}` : ""}? Their credits don't change.`)) return;
+    try { state.data = await state.api.call("DELETE", `/money/${encodeURIComponent(p.id)}`); toast("Payment deleted", "ok"); rerender(); } catch (err) { toast(err.message, "err"); }
+    return;
+  }
+  // API credits: delete a top-up line
+  const tl = e.target.closest("[data-topup-del]");
+  if (tl) {
+    const tp = state.data.topups.find((x) => x.id === tl.dataset.topupDel);
+    if (!tp || !confirm(tp.source === "beatapi" ? "Delete this top-up? It came from BeatAPI, so it comes back at the next check while your account is connected." : "Delete this top-up? Use this when it was typed twice or by mistake.")) return;
+    try { state.data = await state.api.call("DELETE", `/credits/topups/${encodeURIComponent(tp.id)}`); toast("Top-up deleted", "ok"); rerender(); } catch (err) { toast(err.message, "err"); }
     return;
   }
   const wk = e.target.closest("[data-week]"); if (wk) { e.stopPropagation(); return weekDialog(wk.dataset.week); }
@@ -106,6 +123,16 @@ document.addEventListener("click", async (e) => {
   const id = e.target.closest("button")?.id;
   if (id === "addUser") addUserDialog();
   if (id === "addTopup") topupDialog();
+  if (id === "addPayment" || id === "addPayment2") paymentDialog();
+  if (id === "beatConnect") beatTokenDialog();
+  if (id === "beatSync" || id === "beatRemove") {
+    if (id === "beatRemove" && !confirm("Disconnect your BeatAPI account? Top-ups already shown stay; new ones won't come in by themselves.")) return;
+    const b = e.target.closest("button"); b.disabled = true;
+    try { state.data = await state.api.call(id === "beatSync" ? "POST" : "DELETE", id === "beatSync" ? "/beat-token/sync" : "/beat-token"); toast(id === "beatSync" ? "Top-ups checked with BeatAPI" : "Disconnected", "ok"); rerender(); } catch (err) { toast(err.message, "err"); b.disabled = false; }
+  }
+  if (id === "saveFx") {
+    try { state.data = await state.api.call("POST", "/money/fx", { INR: $("#fxInr").value, LKR: $("#fxLkr").value }); toast("Rates saved", "ok"); rerender(); } catch (err) { toast(err.message, "err"); }
+  }
   if (id === "changeAdminPw") adminPasswordDialog();
   if (id === "changeKieKey") kieKeyDialog();
   if (id === "siteOriginal") { $("#page").innerHTML = siteForm(state.data.defaults.site); dirty(); toast("Defaults loaded. Save to apply"); }

@@ -5,7 +5,8 @@ const { wrap, httpErr } = require("../../lib/http");
 const { now, uid } = require("../../lib/util");
 const { audit } = require("../../services/audit");
 const { refreshBalance } = require("../../services/balance");
-const { readGrant, giveCredits, checkEnd, utc } = require("../../services/credits");
+const { readPaid, readGrant, giveCredits, checkEnd, utc } = require("../../services/credits");
+const money = require("../../services/money");
 const { UNITS, isEnded, addDuration, describe } = require("../../../public/shared/duration");
 const { recheckTopup } = require("../../services/topup");
 const { snapshot } = require("../../services/overview");
@@ -38,6 +39,8 @@ router.post("/users/:id/credits/adjust", wrap(async (req, res) => {
   const { used } = (await store.usage([period.id]))[0], left = Math.max(0, period.credits - used);
   const change = amount == null ? 0 : mode === "set" ? amount - left : mode === "add" ? amount : -amount;
   if (left + change < 0) throw httpErr(400, `Only ${left} credits are left`);
+  // Added credits a customer paid for (a second pack, say): the payment goes in their history
+  const pay = mode === "add" && change > 0 ? readPaid(b) : null;
   if (ends !== period.endsAt) {
     await store.savePeriod(u.id, { ...period, endsAt: ends });
     const when = (e) => e == null ? "no time limit" : utc(e);
@@ -45,7 +48,9 @@ router.post("/users/:id/credits/adjust", wrap(async (req, res) => {
   }
   if (change) {
     await store.holdCredits(period.id, uid("adj"), -change);
-    await audit("allowance", mode === "set" ? "Credits set" : change > 0 ? "Credits added" : "Credits removed", u.name, `${left} → ${left + change} credits${tail}`);
+    const paidText = pay && (pay.paid || pay.discount) ? ` · paid ${money.amountText(pay)}` : "";
+    await audit("allowance", mode === "set" ? "Credits set" : change > 0 ? "Credits added" : "Credits removed", u.name, `${left} → ${left + change} credits${paidText}${tail}`);
+    if (pay) await money.record(u.id, { ...pay, credits: change, note, at: t }, "added");
   }
   recheckTopup();
   res.json(await snapshot());
@@ -62,12 +67,20 @@ router.delete("/users/:id/credits", wrap(async (req, res) => {
 
 // Our own kie.ai credits
 router.post("/credits/topups", wrap(async (req, res) => {
-  const credits = Math.max(1, parseInt(req.body?.credits, 10) || 0);
+  const credits = Math.max(1, Number(req.body?.credits) || 0);
   const usd = Math.max(0, Number(req.body?.usd) || 0);
   const note = String(req.body?.note || "").trim().slice(0, 140);
   await store.addTopup({ id: uid("t"), at: now(), credits, usd, note });
-  await audit("credits", "Top-up recorded", "kie.ai", `${credits.toLocaleString()} credits · $${usd.toFixed(2)}${note ? ` · “${note}”` : ""}`);
+  await audit("credits", "Top-up recorded", "BeatAPI", `${credits.toLocaleString()} credits · $${usd.toFixed(2)}${note ? ` · “${note}”` : ""}`);
   await refreshBalance().catch(() => {});
+  res.json(await snapshot());
+}));
+// A top-up recorded twice (by hand and from BeatAPI), or by mistake
+router.delete("/credits/topups/:id", wrap(async (req, res) => {
+  const tp = (await store.topups()).find((x) => x.id === String(req.params.id));
+  if (!tp) throw httpErr(404, "Top-up not found");
+  await store.removeTopup(tp.id);
+  await audit("credits", "Top-up deleted", "BeatAPI", `${Math.round(tp.credits).toLocaleString()} credits · ${Number(tp.usd).toFixed(2)}${tp.source === "beatapi" ? " · from BeatAPI (it comes back at the next check unless the token is removed)" : ""}`);
   res.json(await snapshot());
 }));
 router.post("/credits/refresh", wrap(async (req, res) => {

@@ -16,6 +16,7 @@ import { renderSettings } from "./pages/settings.js";
 import { renderAnalytics } from "./pages/analytics.js";
 import { renderPayments, pendingCount } from "./pages/payments.js";
 import { renderApiKeys } from "./pages/apikeys.js";
+import { renderMoney } from "./pages/money.js";
 import { closeDrawer, drawerFor, showVideo, showUser } from "./ui/drawer.js";
 
 const PAGES = {
@@ -29,6 +30,7 @@ const PAGES = {
   settings: { title: "Settings", sub: () => "Generation, package, alerts and security", render: renderSettings },
   site: { title: "Website", sub: () => "Branding, content and interface labels", render: renderSite },
   home: { title: "Home page", sub: () => "Everything visitors see before they sign in", render: renderHome },
+  money: { title: "Money", sub: () => "What customers paid, what BeatAPI cost, and your profit", render: renderMoney },
   payments: { title: "Payments", sub: () => "Payment screenshots to check, and the payment details customers see", render: renderPayments },
   apikeys: { title: "API keys", sub: () => "Keys for customers who connect their own platform to yours", render: renderApiKeys },
   models: { title: "Models & pricing", sub: () => "Your models and every other BeatAPI model: names, prices, margins and what customers see", render: renderModels },
@@ -41,6 +43,7 @@ function setActions() {
   if (state.page === "videos") a.innerHTML = `<button class="btn sm" id="exportCsv">${ICONS.dl}<span>Export CSV</span></button>`;
   else if (state.page === "users") a.innerHTML = `<button class="btn sm primary" id="addUser">${ICONS.plus}<span>Add user</span></button>`;
   else if (state.page === "analytics") a.innerHTML = `<button class="btn sm" id="anRefresh">${ICONS.refresh}<span>Refresh</span></button>`;
+  else if (state.page === "money") a.innerHTML = `<button class="btn sm primary" id="addPayment2">${ICONS.plus}<span>Add payment</span></button>`;
   else if (state.page === "credits") a.innerHTML = `<button class="btn sm" id="refreshBal2">${ICONS.refresh}<span>Refresh balance</span></button>`;
   else a.innerHTML = "";
 }

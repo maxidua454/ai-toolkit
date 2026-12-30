@@ -95,4 +95,8 @@ module.exports = {
   async addSale(s) { return cmd("RPUSH", P + "sales", JSON.stringify(s)); },
   async sales() { return ((await cmd("LRANGE", P + "sales", 0, -1)) || []).map(parse).filter(Boolean); },
   async topups() { return ((await cmd("LRANGE", P + "topups", 0, -1)) || []).map(parse).filter(Boolean); },
+  async removeTopup(id) {
+    const keep = (await this.topups()).filter((t) => t.id !== id);
+    return pipe([["DEL", P + "topups"], ...(keep.length ? [["RPUSH", P + "topups", ...keep.map((t) => JSON.stringify(t))]] : [])]);
+  },
 };

@@ -34,7 +34,7 @@ function ordersTab() {
           ${o.status !== "approved" ? `<button type="button" class="btn sm primary" data-review="approved">Approve</button>` : ""}
           ${o.status !== "rejected" ? `<button type="button" class="btn sm danger-ghost" data-review="rejected">Reject…</button>` : ""}
           ${o.status !== "pending" ? `<button type="button" class="btn sm ghost" data-review="pending">Back to waiting</button>` : ""}
-          ${o.status === "approved" ? `<span class="order-hint">Add ${Number(o.plan.credits).toLocaleString()} credits on the customer's page if you haven't yet</span>` : `<span class="order-hint">Check the money arrived in your bank app before approving</span>`}
+          ${o.status === "approved" ? `<span class="order-hint">Recorded under Money. Add ${Number(o.plan.credits).toLocaleString()} credits on the customer's page if you haven't yet (leave the amount paid empty)</span>` : `<span class="order-hint">Check the money arrived in your bank app before approving</span>`}
         </div>
       </div></article>`;
   }).join("");

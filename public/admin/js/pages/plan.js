@@ -3,6 +3,7 @@ import { DAY, API_PER_CREDIT, esc, now, n0, money, fmtDT, fmtDate, fmtTime, star
 import { state, stats, removedName } from "../core/state.js";
 import { lineChart, chartPanel, charts } from "../ui/charts.js";
 import { userCell, tile, getPlan, usdFor, planText } from "../ui/parts.js";
+import { usdOf, local } from "./money.js";
 
 // ═════════ Pages ═════════
 function renderPlan() {
@@ -14,7 +15,7 @@ function renderPlan() {
     const rows = () => Array.from({ length: len }, (_, i) => ({ day: t0 + i * DAY, left: Math.max(0, p.balance - p.perDay * i) }));
     charts.push({ id: "chPlan", draw: (el) => lineChart(el, rows(), "left", "var(--c-credit)", "Estimated credits left"), rows, cols: [{ key: "left", label: "Estimated credits left" }] });
   }
-  const sales = [...(d.sales || [])].sort((a, b) => b.at - a.at);
+  const sales = [...(d.payments || [])].sort((a, b) => b.at - a.at);
   const byId = (id) => d.users.find((u) => u.id === id) || { id, name: removedName(id), email: "" };
   const rows = [...p.customers].sort((a, b) => b.needed - a.needed);
   return `
@@ -39,9 +40,9 @@ function renderPlan() {
       <tbody>${rows.length ? rows.map((u) => `<tr class="clickable" data-user="${esc(u.id)}"><td>${userCell(byId(u.id))}</td><td class="num">${n0(u.left)}</td><td class="num">${n0(u.needed)}</td><td class="num">${u.endsAt == null ? "No time limit" : esc(fmtDT(u.endsAt, false))}</td></tr>`).join("") : `<tr class="empty-row"><td colspan="4">No customer has credits. Give some under Users.</td></tr>`}</tbody></table></div>
     </section>
     <section class="panel">
-      <div class="panel-head"><div><h3>Sales</h3><p>${n0(sales.length)} sale${sales.length === 1 ? "" : "s"}, ${money(sales.reduce((s, x) => s + x.usd, 0))} in total. Profit is before payment fees.</p></div></div>
+      <div class="panel-head"><div><h3>Sales</h3><p>${n0(sales.length)} payment${sales.length === 1 ? "" : "s"}, ${money(sales.reduce((s, x) => s + usdOf(x), 0))} in total (details under Money). Profit is before payment fees.</p></div></div>
       <div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Customer</th><th>Sold</th><th class="num">Paid</th><th class="num">Est. credit cost</th><th class="num">Est. profit</th><th>Note</th></tr></thead>
-      <tbody>${sales.length ? sales.map((x) => { const most = x.type === "credits", cost = (most ? x.credits * API_PER_CREDIT : x.videos * x.seconds * 6) * stats().costPerCredit; return `<tr><td class="when">${esc(fmtDate(x.at))}<small>${esc(fmtTime(x.at))}</small></td><td>${esc(byId(x.userId).name)}</td><td>${most ? `${n0(x.credits)} credits, ${esc(x.length || `${x.days} days`)}` : `${n0(x.videos)} videos of ${x.seconds}s`}</td><td class="num">${money(x.usd)}</td><td class="num">${most ? "max " : ""}${money(cost)}</td><td class="num">${most ? "min " : ""}${money(x.usd - cost)}</td><td class="dim">${esc(x.note || "")}</td></tr>`; }).join("") : `<tr class="empty-row"><td colspan="7">No sales recorded yet.</td></tr>`}</tbody></table></div>
+      <tbody>${sales.length ? sales.map((x) => { const cost = (x.credits || 0) * API_PER_CREDIT * stats().costPerCredit, usd = usdOf(x); return `<tr><td class="when">${esc(fmtDate(x.at))}<small>${esc(fmtTime(x.at))}</small></td><td>${esc(byId(x.userId).name)}</td><td>${x.credits ? `${n0(x.credits)} credits` : "—"}</td><td class="num">${esc(local(x.currency, x.paid))}${x.currency === "USD" ? "" : ` <small class="dim">${money(usd)}</small>`}</td><td class="num">max ${money(cost)}</td><td class="num">min ${money(usd - cost)}</td><td class="dim">${esc(x.note || "")}</td></tr>`; }).join("") : `<tr class="empty-row"><td colspan="7">No sales recorded yet.</td></tr>`}</tbody></table></div>
     </section>`;
 }
 
