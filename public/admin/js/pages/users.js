@@ -6,10 +6,12 @@ import { userCell, tile } from "../ui/parts.js";
 
 // Paid = at least one sale with money (free/test credits at $0 don't count).
 const paidIds = () => new Set((state.data.payments || []).filter((x) => Number(x.paid) > 0).map((x) => x.userId));
+// "Has credits" = more than 0 credits left right now (a used-up pack doesn't count)
+const withLeft = (u) => hasCredits(u) && u.credits.left > 0;
 function filteredUsers() {
   const q = state.uf.q.trim().toLowerCase(), kind = state.uf.kind || "all", paid = kind === "paid" ? paidIds() : null;
   return state.data.users.filter((u) => (state.uf.status === "all" || u.status === state.uf.status)
-    && (kind === "all" || (kind === "paid" ? paid.has(u.id) : hasCredits(u)))
+    && (kind === "all" || (kind === "paid" ? paid.has(u.id) : withLeft(u)))
     && (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)));
 }
 function usersTable(list) {
@@ -37,12 +39,12 @@ function renderUsers() {
     <div class="grid g-4">
       ${tile("Customers", n0(d.users.length), `${n0(d.users.filter((u) => u.status === "active").length)} active · ${n0(d.users.filter((u) => u.status === "blocked").length)} blocked`, "hero-tile")}
       ${tile("Paid you", n0(paidIds().size), "at least one payment")}
-      ${tile("Credits they can still use", n0(s.customerCredits), `${n0(d.users.filter(hasCredits).length)} customer${d.users.filter(hasCredits).length === 1 ? "" : "s"} with credits`)}
+      ${tile("Credits they can still use", n0(s.customerCredits), `${n0(d.users.filter(withLeft).length)} customer${d.users.filter(withLeft).length === 1 ? "" : "s"} with credits`)}
       ${tile("Made, 30 days", n0(s.m30.ok), `${n0(s.m30.failed)} failed (credits given back)`)}
     </div>
     <div class="toolbar">
       <label class="search-field">${ICONS.search}<input class="field" id="uSearch" placeholder="Search name or email" value="${esc(state.uf.q)}"></label>
-      <div class="seg" data-seg="ukind">${[["all", "Everyone"], ["paid", `Paid (${paidIds().size})`], ["credits", `Has credits (${d.users.filter(hasCredits).length})`]].map(([k, l]) => `<button data-v="${k}" class="${(state.uf.kind || "all") === k ? "is-on" : ""}">${l}</button>`).join("")}</div>
+      <div class="seg" data-seg="ukind">${[["all", "Everyone"], ["paid", `Paid (${paidIds().size})`], ["credits", `Has credits (${d.users.filter(withLeft).length})`]].map(([k, l]) => `<button data-v="${k}" class="${(state.uf.kind || "all") === k ? "is-on" : ""}">${l}</button>`).join("")}</div>
       <div class="seg" data-seg="ustatus">${[["all", "All"], ["active", "Active"], ["blocked", "Blocked"]].map(([k, l]) => `<button data-v="${k}" class="${state.uf.status === k ? "is-on" : ""}">${l}</button>`).join("")}</div>
     </div>
     <div id="uTable">${usersTable(filteredUsers())}</div>`;
