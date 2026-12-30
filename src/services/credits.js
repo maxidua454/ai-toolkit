@@ -68,7 +68,7 @@ const utc = (ms) => new Date(ms).toISOString().slice(0, 19).replace("T", " ") + 
 async function giveCredits(u, { credits, pay = { paid: 0, currency: "USD", discount: 0 }, span, note }) {
   if (!(await store.claim("grant:" + u.id, 30))) throw httpErr(409, "Already being saved");
   try {
-    const t = now(), old = await store.getPeriod(u.id), fx = await money.fx(), usd = Math.round(money.usdOf(pay, fx) * 100) / 100;
+    const t = now(), old = await store.getPeriod(u.id), fx = await money.fx(), usd = Math.round(pay.paid / (fx[pay.currency] || 1) * 100) / 100; // what was actually received, in dollars
     if (old && t - old.startsAt < 5000) throw httpErr(409, "Credits were given a moment ago");
     const endsAt = span.never ? null : span.endsAt ?? addDuration(t, span.amount, span.unit);
     if (endsAt != null) checkEnd(endsAt, t);

@@ -109,8 +109,10 @@ const PNG = fs.readFileSync(D + "public/og.png"), proof = "data:image/png;base64
   await req("a", "DELETE", `/api/admin/money/${r.d.payments.find((p) => p.usd === 49.99).id}`);
   const sri = await mk("Sri", "sri@t.co");
   r = await req("a", "POST", `/api/admin/users/${sri}/credits`, { credits: 50, unit: "never", paid: 2000, currency: "INR", usd: 19.99 });
-  ok("giving credits keeps the $ value too (credits period: $19.99)", r.s === 200 && r.d.users.find((u) => u.id === sri).credits.usd === 19.99 && r.d.payments.some((p) => p.userId === sri && p.usd === 19.99));
+  ok("giving credits keeps the list price too; the credits period counts what was received (₹2,000 = $20)", r.s === 200 && r.d.users.find((u) => u.id === sri).credits.usd === 20 && r.d.payments.some((p) => p.userId === sri && p.usd === 19.99));
   await req("a", "DELETE", `/api/admin/money/${r.d.payments.find((p) => p.userId === sri && p.usd === 19.99).id}`);
+  { const d = await snap(), cs = d.creditSummary[arjun];
+    ok("credits summary for a customer: given (incl. added), used, removed, left", cs && cs.given === 3610 && cs.removed === 10 && cs.left === 3600 && cs.used === 0, cs); }
   // the permanent record: every credit / payment / top-up change, never trimmed, nothing can delete it
   { const d = await snap(), credit = d.audit.filter((x) => ["allowance", "payments", "credits"].includes(x.type));
     ok("credit history kept: given, added, removed and payment changes are all there", ["Credits given", "Credits added", "Credits removed", "Payment added", "Payment changed", "Payment deleted", "Top-up deleted"].every((w) => credit.some((x) => x.action === w)), credit.map((x) => x.action));

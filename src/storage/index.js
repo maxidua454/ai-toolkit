@@ -83,9 +83,9 @@ module.exports = {
     const r = await pipe(periodIds.flatMap((id) => [["HGETALL", P + "ledger:" + id], ["HVALS", P + "cost:" + id]]));
     const sum = (a) => (a || []).reduce((s, x) => s + (Number(x) || 0), 0), r2 = (n) => Math.round(n * 100) / 100;
     return periodIds.map((_, i) => {
-      const flat = r[i * 2] || []; let changed = 0, spent = 0;
-      for (let j = 0; j < flat.length; j += 2) { const n = Number(flat[j + 1]) || 0; if (String(flat[j]).startsWith("adj_")) changed += n; else spent += n; }
-      return { used: r2(changed + spent), cost: r2(sum(r[i * 2 + 1])), spent: r2(spent), changed: r2(changed) };
+      const flat = r[i * 2] || []; let added = 0, removed = 0, spent = 0;
+      for (let j = 0; j < flat.length; j += 2) { const n = Number(flat[j + 1]) || 0; if (!String(flat[j]).startsWith("adj_")) spent += n; else if (n < 0) added -= n; else removed += n; }
+      return { used: r2(removed - added + spent), cost: r2(sum(r[i * 2 + 1])), spent: r2(spent), changed: r2(removed - added), added: r2(added), removed: r2(removed) };
     });
   },
   // Files a customer uploaded (kie.ai deletes them after 24 h)

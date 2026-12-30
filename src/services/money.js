@@ -67,8 +67,8 @@ function readPayment(b, cur = {}) {
   return { currency, paid: round2(paid), discount: round2(discount), usd: usd == null ? null : round2(usd), credits, at, note: String(pick("note") ?? "").trim().slice(0, 140) };
 }
 
-// In dollars: the value on record, else converted with the rate
-const usdOf = (p, fx) => p.usd != null ? Number(p.usd) : (Number(p.paid) || 0) / (fx[p.currency] || 1);
+// Dollars actually received (the amount paid at the fixed rate). p.usd is only the pack's list price, kept for reference.
+const usdOf = (p, fx) => (Number(p.paid) || 0) / (fx[p.currency] || 1);
 // One payment in a customer's history. Nothing is recorded when nothing was paid and nothing was taken off.
 async function record(userId, x, source, id = uid("m")) {
   if (!(x.paid > 0 || x.discount > 0)) return null;
@@ -77,6 +77,6 @@ async function record(userId, x, source, id = uid("m")) {
 
 // "₹4,500 (₹500 off)" for the activity log
 const SIGN = { INR: "₹", LKR: "Rs ", USD: "$" };
-const amountText = (p) => `${SIGN[p.currency]}${Number(p.paid).toLocaleString("en-US", { maximumFractionDigits: 2 })}${p.usd != null && p.currency !== "USD" ? ` = ${Number(p.usd).toFixed(2)}` : ""}${p.discount ? ` (${SIGN[p.currency]}${Number(p.discount).toLocaleString("en-US", { maximumFractionDigits: 2 })} off)` : ""}`;
+const amountText = (p) => `${SIGN[p.currency]}${Number(p.paid).toLocaleString("en-US", { maximumFractionDigits: 2 })}${p.usd != null && p.currency !== "USD" ? `, list $${Number(p.usd).toFixed(2)}` : ""}${p.discount ? ` (${SIGN[p.currency]}${Number(p.discount).toLocaleString("en-US", { maximumFractionDigits: 2 })} off)` : ""}`;
 
 module.exports = { usdOf, CURRENCIES, DEFAULT_FX, fx, saveFx, allPayments, getPayment, savePayment, deletePayment, readPayment, record, amountText };

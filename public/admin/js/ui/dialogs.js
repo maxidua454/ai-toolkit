@@ -64,7 +64,7 @@ function paidFields(p, { paid = "", currency = "INR", discount = "", usd = "", l
   return `<div class="form-row"><label for="${p}Paid">${label}</label>
       <div class="dur-row"><input class="field" id="${p}Paid" name="paid" type="number" min="0" step="any" placeholder="0" value="${esc(paid)}">
       <select class="select" id="${p}Cur" name="currency" aria-label="Currency">${CUR.map((c) => `<option value="${c}"${c === currency ? " selected" : ""}>${c}</option>`).join("")}</select></div></div>
-    <div class="form-row" id="${p}UsdRow"><label for="${p}Usd">Value in USD <small class="dim">(the pack's $ price, e.g. 4.99; empty = worked out with the rate)</small></label><input class="field" id="${p}Usd" name="usd" type="number" min="0" step="any" value="${esc(usd ?? "")}"></div>
+    <div class="form-row" id="${p}UsdRow"><label for="${p}Usd">Pack list price in USD <small class="dim">(optional, for your record, e.g. 49.99)</small></label><input class="field" id="${p}Usd" name="usd" type="number" min="0" step="any" value="${esc(usd ?? "")}"></div>
     <div class="form-row"><label for="${p}Disc">Discount given <small class="dim">(optional, same currency)</small></label><input class="field" id="${p}Disc" name="discount" type="number" min="0" step="any" placeholder="0" value="${esc(discount)}"></div>
     <div class="preview-line" id="${p}PaidLine"></div>`;
 }
@@ -72,9 +72,9 @@ function wirePaid(p) {
   const show = () => {
     const paid = parseFloat($("#" + p + "Paid").value) || 0, disc = parseFloat($("#" + p + "Disc").value) || 0, c = $("#" + p + "Cur").value, r = fx()[c] || 1;
     const usdIn = $("#" + p + "Usd"), typed = usdIn.value !== "" && c !== "USD";
-    $("#" + p + "UsdRow").hidden = c === "USD"; usdIn.placeholder = paid ? (paid / r).toFixed(2) : "e.g. 4.99";
+    $("#" + p + "UsdRow").hidden = c === "USD"; usdIn.placeholder = "e.g. 4.99";
     const t = (n) => `${SIGN[c]}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
-    $("#" + p + "PaidLine").innerHTML = paid || disc ? `= <b>${money(typed ? parseFloat(usdIn.value) || 0 : paid / r)}</b>${c === "USD" ? "" : typed ? " on record" : ` at 1 USD = ${n0(r)} ${c}`}${disc ? ` · full price ${t(paid + disc)}, ${t(disc)} off (${Math.round(disc / (paid + disc) * 100)}%)` : ""}` : "Free (nothing paid)";
+    $("#" + p + "PaidLine").innerHTML = paid || disc ? `= <b>${money(paid / r)}</b> received${c === "USD" ? "" : ` at 1 USD = ${n0(r)} ${c}`}${typed ? ` · list price ${money(parseFloat(usdIn.value) || 0)}` : ""}${disc ? ` · full price ${t(paid + disc)}, ${t(disc)} off (${Math.round(disc / (paid + disc) * 100)}%)` : ""}` : "Free (nothing paid)";
   };
   ["Paid", "Cur", "Disc", "Usd"].forEach((k) => $("#" + p + k).addEventListener("input", show)); show();
 }
@@ -97,7 +97,7 @@ function weekDialog(uid) {
       toast(`${u.name} has ${n0(fd.get("credits"))} credits`, "ok"); rerender();
     });
   const upd = () => {
-    const c = parseInt($("#wkCredits").value, 10) || 0, paid = $("#wkUsd").value !== "" && $("#wkCur").value !== "USD" ? parseFloat($("#wkUsd").value) || 0 : (parseFloat($("#wkPaid").value) || 0) / (fx()[$("#wkCur").value] || 1), cost = c * API_PER_CREDIT * s.costPerCredit;
+    const c = parseInt($("#wkCredits").value, 10) || 0, paid = (parseFloat($("#wkPaid").value) || 0) / (fx()[$("#wkCur").value] || 1), cost = c * API_PER_CREDIT * s.costPerCredit;
     $("#wkPreview").innerHTML = `Costs you at most <b>${money(cost)}</b> (${n0(c * API_PER_CREDIT)} API credits) · profit at least <b${paid < cost ? ' style="color:var(--danger)"' : ""}>${money(paid - cost)}</b>`;
   };
   ["wkCredits", "wkPaid", "wkCur", "wkUsd"].forEach((id) => $("#" + id).addEventListener("input", upd)); upd(); wirePaid("wk");
