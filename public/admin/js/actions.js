@@ -20,7 +20,7 @@ async function save(changes, done) {
 // "Unsaved changes" next to the Save button
 const dirty = () => $(".save-bar")?.classList.add("is-dirty");
 document.addEventListener("input", (e) => {
-  if (e.target.closest("#page .panel")) dirty();
+  if (e.target.closest("#page .panel") && !/^fx/.test(e.target.id)) dirty(); // exchange rates have their own Save button
   if (e.target.matches("[data-rate]")) updateMargin(e.target);
   if (e.target.matches("[data-site]")) updatePreview();
   if (e.target.id === "vSearch") { state.vf.q = e.target.value; updateVideoTable(); }

@@ -49,7 +49,7 @@ function renderMoney() {
 
   return `
     <div class="pay-tools"><div class="seg" data-mrange>${RANGES.map(([k, l]) => `<button class="${mf.range === k ? "is-on" : ""}" data-v="${k}">${l}</button>`).join("")}</div>
-      <span class="spacer"></span><span class="tile-foot">1 USD = ${n0(fx.INR)} INR · ${n0(fx.LKR)} LKR</span></div>
+      <span class="spacer"></span><a class="tile-foot link-btn" href="#/settings">1 USD = ${n0(fx.INR)} INR · ${n0(fx.LKR)} LKR (change in Settings)</a></div>
     <div class="grid g-4">
       <div class="tile hero-tile"><div class="tile-label">Money received</div><div class="tile-value">${money(received)}</div>
         <div class="tile-foot">${byCur.length ? byCur.map(([c, v]) => local(c, v)).join(" · ") : "nothing yet"} · ${n0(list.length)} payment${list.length === 1 ? "" : "s"}${list.length ? ` · list price ${money(listValue)}` : ""}</div></div>
@@ -57,39 +57,27 @@ function renderMoney() {
       ${tile("Profit", `<span style="color:${profit < 0 ? "var(--danger)" : "#53c556"}">${money(profit)}</span>`, "money received − BeatAPI cost")}
       ${tile("Discounts given", money(discounts), `${n0(list.filter((p) => p.discount > 0).length)} payment${list.filter((p) => p.discount > 0).length === 1 ? "" : "s"} with a discount`)}
     </div>
-    <div class="grid g-4">
-      ${tile("BeatAPI balance", money(d.kie.balance * 0.005), `${n0(d.kie.balance)} API credits`)}
-      ${tile("Top-ups paid", money(topUsd), `${n0(tops.length)} top-up${tops.length === 1 ? "" : "s"}, ${label}${d.beat?.connected ? " · read from BeatAPI" : ""}`)}
-      ${tile("Credits customers still have", n0(plan.customers.reduce((t, c) => t + c.left, 0)), `making them costs up to ${money(owed)}`)}
-      ${tile("Balance after that", `<span style="color:${after < 0 ? "var(--danger)" : "inherit"}">${money(after)}</span>`, after < 0 ? "top up BeatAPI: not enough for every credit sold" : "enough for every credit sold")}
-    </div>
-    ${d.beat?.connected ? "" : `<div class="alert warn">${ICONS.warn}<div><b>BeatAPI top-ups are typed by hand.</b> Connect your BeatAPI account (API credits page) and every top-up comes in by itself, with the exact amount you paid.</div></div>`}
     <section class="panel">
-      <div class="panel-head"><div><h3>Payments</h3><p>${label[0].toUpperCase() + label.slice(1)}. One line per payment: a customer who buys again gets a new line. Changing or deleting a line doesn't change their credits.</p></div></div>
-      <div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Customer</th><th class="num">Paid</th><th class="num">Discount</th><th class="num">Received (USD)</th><th class="num">List price</th><th class="num">Credits</th><th>Note</th><th>From</th><th></th></tr></thead>
+      <div class="panel-head"><div><h3>Payments from customers</h3><p>${label[0].toUpperCase() + label.slice(1)}. One line for each payment, so a customer who buys again gets a new line. Changing or deleting a line doesn't change their credits.</p></div></div>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Customer</th><th class="num">Paid</th><th class="num">In dollars</th><th class="num">Credits</th><th>Note</th><th></th></tr></thead>
       <tbody>${list.length ? list.map((p) => `<tr data-pay-id="${esc(p.id)}"><td class="when">${esc(fmtDate(p.at))}<small>${esc(fmtTime(p.at))}</small></td>
-        <td>${userCell(userOf(p.userId))}</td><td class="num"><b>${esc(local(p.currency, p.paid))}</b></td>
-        <td class="num">${p.discount ? esc(local(p.currency, p.discount)) : '<span class="dim">—</span>'}</td><td class="num">${money(usdOf(p))}</td><td class="num dim">${p.usd != null ? money(p.usd) : "—"}</td>
-        <td class="num">${p.credits ? n0(p.credits) : '<span class="dim">—</span>'}</td><td class="dim">${esc(p.note || "")}</td><td class="dim">${esc(SOURCE[p.source] || p.source || "")}</td>
+        <td>${userCell(userOf(p.userId))}</td>
+        <td class="num"><b>${esc(local(p.currency, p.paid))}</b>${p.discount ? `<small class="sub">${esc(local(p.currency, p.discount))} discount</small>` : ""}</td>
+        <td class="num">${money(usdOf(p))}${p.usd != null ? `<small class="sub">list price ${money(p.usd)}</small>` : ""}</td>
+        <td class="num">${p.credits ? n0(p.credits) : '<span class="dim">—</span>'}</td>
+        <td>${esc(p.note || "")}<small class="sub">${esc(SOURCE[p.source] || p.source || "")}</small></td>
         <td><div class="row-actions"><button class="btn sm ghost" data-pay-edit>Change</button><button class="btn sm danger-ghost" data-pay-del>Delete</button></div></td></tr>`).join("")
-        : `<tr class="empty-row"><td colspan="10">No payments ${mf.range === "all" ? "yet" : label}. Use “Add payment” when a customer pays you.</td></tr>`}</tbody></table></div>
+        : `<tr class="empty-row"><td colspan="7">No payments ${mf.range === "all" ? "yet" : label}. Press “Add payment” when a customer pays you.</td></tr>`}</tbody></table></div>
     </section>
     <section class="panel">
-      <div class="panel-head"><div><h3>By customer</h3><p>All time. Cost = what BeatAPI charged for everything they made, free credits included.</p></div></div>
+      <div class="panel-head"><div><h3>Profit by customer</h3><p>All time. BeatAPI cost = what everything they made cost, free credits included.</p></div></div>
       <div class="table-wrap"><table class="tbl"><thead><tr><th>Customer</th><th class="num">Payments</th><th class="num">Paid</th><th class="num">Discount</th><th class="num">Credits bought</th><th class="num">Credits left</th><th class="num">BeatAPI cost</th><th class="num">Profit</th></tr></thead>
       <tbody>${rows.length ? rows.map((r) => `<tr class="clickable" data-user="${esc(r.u.id)}"><td>${userCell(r.u)}</td><td class="num">${r.n ? n0(r.n) : '<span class="dim">free</span>'}</td><td class="num">${money(r.paid)}</td><td class="num">${r.disc ? money(r.disc) : '<span class="dim">—</span>'}</td><td class="num">${n0(r.credits)}</td><td class="num">${n0(r.left)}</td><td class="num">${money(r.cost)}</td><td class="num ${r.paid - r.cost < 0 ? "neg" : "pos"}">${money(r2(r.paid - r.cost))}</td></tr>`).join("")
         : `<tr class="empty-row"><td colspan="8">Nothing yet.</td></tr>`}</tbody></table></div>
     </section>
     ${picturePanel()}
     ${creditsPanel()}
-    <section class="panel">
-      <div class="panel-head"><div><h3>Exchange rates</h3><p>Fixed rates used to turn rupees into dollars on this page. Changing them recalculates every payment.</p></div></div>
-      <div class="form-grid">
-        <div class="form-row"><label for="fxInr">1 USD = how many INR</label><input class="field" id="fxInr" type="number" min="0.01" step="any" value="${fx.INR}"></div>
-        <div class="form-row"><label for="fxLkr">1 USD = how many LKR</label><input class="field" id="fxLkr" type="number" min="0.01" step="any" value="${fx.LKR}"></div>
-      </div>
-      <div class="order-actions"><button class="btn" id="saveFx">Save rates</button></div>
-    </section>`;
+`;
 }
 
 // All time, the whole picture: money in, what paying customers cost (so far + the most their
@@ -106,13 +94,13 @@ function picturePanel() {
   const pct = (n) => received ? ` <small class="dim">${(n / received * 100).toFixed(1)}%</small>` : "";
   const row = (k, v, strong) => `<tr><td>${strong ? `<b>${k}</b>` : k}</td><td class="num">${strong ? `<b>${v}</b>` : v}</td></tr>`;
   return `<section class="panel">
-      <div class="panel-head"><div><h3>Full picture</h3><p>All time. "Most" = if every credit left is used at its highest BeatAPI price ($${per.toFixed(2)} a credit). Before payment fees, hosting and ads.</p></div></div>
+      <div class="panel-head"><div><h3>Final profit, if every credit is used</h3><p>All time. "Most" = if every credit left is used at its highest BeatAPI price ($${per.toFixed(2)} a credit). Before payment fees, hosting and ads.</p></div></div>
       <div class="table-wrap"><table class="tbl"><tbody>
         ${row("Money received", money(received))}
         ${row(`Paying customers: used ${money(paidNow)} + most their credits left cost ${money(paidMax - paidNow)}`, "− " + money(paidMax))}
         ${row("Gross profit on paying customers", money(gross) + pct(gross), true)}
         ${row(`Free / test credits: used ${money(freeNow)} + most the ones left cost ${money(freeMax - freeNow)}`, "− " + money(freeMax))}
-        ${row(d.beat?.usage ? "BeatAPI spending not made on this site (another site using the key, tests): API credits → Reconciliation" : "BeatAPI spending not made on this site: connect your BeatAPI account to see it", "− " + money(other))}
+        ${row(d.beat?.usage ? "BeatAPI spending not made on this site (another site using the key, tests): see BeatAPI wallet" : "BeatAPI spending not made on this site: connect your BeatAPI account to see it", "− " + money(other))}
         ${row("Lowest profit possible", `<span style="color:${min < 0 ? "var(--danger)" : "#53c556"}">${money(min)}</span>` + pct(min), true)}
       </tbody></table></div>
     </section>`;
@@ -127,7 +115,7 @@ function creditsPanel() {
   const P = (r) => r.paid, F = (r) => !r.paid, A = () => true;
   const line = (label, k, cost) => `<tr><td>${label}</td>${[P, F, A].map((f) => `<td class="num">${cost ? money(maxCost(sum(f, k))) : n0(sum(f, k))}</td>`).join("")}</tr>`;
   return `<section class="panel">
-      <div class="panel-head"><div><h3>Credits summary</h3><p>Every credit ever given. "Paying" = customers with at least one payment. The most credits left can cost = each credit at its highest BeatAPI price (${API_PER_CREDIT} API credits = $0.01).</p></div></div>
+      <div class="panel-head"><div><h3>Credits given to customers</h3><p>Every credit ever given. "Paying" = customers with at least one payment. The most credits left can cost = each credit at its highest BeatAPI price (${API_PER_CREDIT} API credits = $0.01).</p></div></div>
       <div class="table-wrap"><table class="tbl"><thead><tr><th></th><th class="num">Paying customers</th><th class="num">Free / test</th><th class="num">Total</th></tr></thead><tbody>
         ${line("Credits given", "given")}${line("Used", "used")}${line("Removed by you", "removed")}${line("Ended unused (renewed, ended or time ran out)", "ended")}${line("<b>Still to use</b>", "left")}${line("<b>Most they can cost on BeatAPI</b>", "left", true)}
       </tbody></table></div>

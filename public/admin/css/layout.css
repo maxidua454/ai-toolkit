@@ -56,3 +56,10 @@ body.admin .side .brand-mark { background: var(--surface-3); color: var(--text);
 .menu-btn { display: none; }
 .admin-demo { position: static; }
 .page { padding: 24px 28px 60px; display: flex; flex-direction: column; gap: 20px; animation: fade-in .3s var(--ease) both; }
+
+/* ───────── Sidebar groups (Customers · Money · Website · Other) ───────── */
+.side-nav { overflow-y: auto; min-height: 0; flex: 1 1 auto; scrollbar-width: none; }
+.side-nav a { height: 36px; }
+.nav-group { margin: 14px 11px 4px; font: 600 10.5px var(--font, inherit); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
+.nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-foot { flex: 0 0 auto; }

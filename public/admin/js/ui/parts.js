@@ -19,29 +19,29 @@ const getPlan = (d = state.data) => StudioForecast.plan(d, now());
 const usdFor = (credits) => money(credits * stats().costPerCredit);
 // One sentence each: what to do, and why.
 function planText(p) {
-  const x = `${n0(p.amount)} credits (≈ ${usdFor(p.amount)})`;
-  const why = p.runOutAt ? `At the current pace the balance runs out around ${fmtDate(p.runOutAt)}.` : "";
-  if (p.status === "now") return ["bad", `Top up now: ${x}`, why || `The balance (${n0(p.balance)} credits) can't cover what your customers can still use.`];
-  if (p.missing) return ["warn", p.topUpBy ? `Top up ${x} by ${fmtDate(p.topUpBy)}` : `Top up ${x} soon`, why || "The balance doesn't cover every credit your customers have left."];
-  return ["ok", "No top-up needed", p.needed ? "The balance covers every credit your customers have left." : "No customer has credits right now."];
+  const x = `about ${usdFor(p.amount)}`;
+  const why = p.runOutAt ? `At today's pace the BeatAPI money runs out around ${fmtDate(p.runOutAt)}.` : "";
+  if (p.status === "now") return ["bad", `Add ${x} to BeatAPI now`, why || "The BeatAPI wallet can't cover what your customers can still use."];
+  if (p.missing) return ["warn", p.topUpBy ? `Add ${x} to BeatAPI by ${fmtDate(p.topUpBy)}` : `Add ${x} to BeatAPI soon`, why || "The BeatAPI wallet doesn't cover every credit your customers have left."];
+  return ["ok", "No need to add money to BeatAPI", p.needed ? "The wallet covers every credit your customers have left." : "No customer has credits right now."];
 }
 function alertsHTML(s) {
   const d = state.data, out = [];
-  if (d.settings.paused) out.push(`<div class="alert warn">${ICONS.warn}<div><b>Generation is paused.</b> Users can't start new videos. Turn it back on in Settings.</div></div>`);
+  if (d.settings.paused) out.push(`<div class="alert warn">${ICONS.warn}<div><b>Generation is paused.</b> Customers can't start anything new. Turn it back on in Settings.</div></div>`);
   if (d.kie.noKey) out.push(`<div class="alert bad">${ICONS.warn}<div><b>No BeatAPI key yet.</b> Generation is off until you paste your BeatAPI key in <a href="#/settings">Settings</a>. The balance shows here once it is connected.</div></div>`);
-  else if (d.kie.balance < d.settings.lowBalanceAlert) out.push(`<div class="alert bad">${ICONS.warn}<div><b>BeatAPI balance is low:</b> ${n0(d.kie.balance)} credits (alert at ${n0(d.settings.lowBalanceAlert)}). Top up on BeatAPI, then record it under API credits.</div></div>`);
+  else if (d.kie.balance < d.settings.lowBalanceAlert) out.push(`<div class="alert bad">${ICONS.warn}<div><b>BeatAPI balance is low:</b> ${n0(d.kie.balance)} credits (alert at ${n0(d.settings.lowBalanceAlert)}). Add money on BeatAPI. <a class="link-btn" href="#/credits">Open BeatAPI wallet</a></div></div>`);
   const off = (d.settings.modelsOff || []).map((m) => MODELS[m]?.name).filter(Boolean);
   if (off.length) {
     const auto = d.audit.find((a) => a.action === "Model switched off" && off.includes(a.target));
-    out.push(`<div class="alert warn">${ICONS.warn}<div><b>${esc(off.join(", "))} ${off.length > 1 ? "are" : "is"} switched off.</b> ${auto ? esc(auto.detail) : "Customers can't use it. Enable it in Models & pricing."}</div></div>`);
+    out.push(`<div class="alert warn">${ICONS.warn}<div><b>${esc(off.join(", "))} ${off.length > 1 ? "are" : "is"} switched off.</b> ${auto ? esc(auto.detail) : "Customers can't use it. Switch it back on in Models & prices."}</div></div>`);
   }
   for (const u of d.users) if (u.credits?.endsAt != null && u.status === "active") {
     const left = u.credits.endsAt - now();
     if (left <= 0 && left > -7 * DAY) out.push(`<div class="alert warn">${ICONS.warn}<div><b>${esc(u.name)}'s credits ended</b> on ${esc(fmtDT(u.credits.endsAt, false))}. Renew it when they pay.</div></div>`);
   }
   const p = getPlan(d), [cls, head, why] = planText(p);
-  if (p.status !== "ok") out.push(`<div class="alert ${cls}">${ICONS.warn}<div><b>${esc(head)}.</b> ${esc(why)} <a class="link-btn" href="#/plan">Open the planner</a></div></div>`);
-  if (!out.length) out.push(`<div class="alert ok">${ICONS.ok}<div><b>All good.</b> The BeatAPI balance covers every customer's credits and generation is running.</div></div>`);
+  if (p.status !== "ok") out.push(`<div class="alert ${cls}">${ICONS.warn}<div><b>${esc(head)}.</b> ${esc(why)} <a class="link-btn" href="#/credits">Open BeatAPI wallet</a></div></div>`);
+  if (!out.length) out.push(`<div class="alert ok">${ICONS.ok}<div><b>All good.</b> Nothing to do right now.</div></div>`);
   return `<div class="alerts">${out.join("")}</div>`;
 }
 

@@ -1,5 +1,5 @@
 // Page: Users.
-import { D, fmtWhen, serverNow, hasCredits, esc, n0, fmtDT, ago, ICONS } from "../core/format.js";
+import { D, fmtWhen, serverNow, hasCredits, esc, n0, money, fmtDT, ago, ICONS } from "../core/format.js";
 import { state, stats, userStats } from "../core/state.js";
 import { charts } from "../ui/charts.js";
 import { userCell, tile } from "../ui/parts.js";
@@ -14,7 +14,7 @@ function filteredUsers() {
 }
 function usersTable(list) {
   if (!list.length) return `<div class="table-wrap"><table class="tbl"><tbody><tr class="empty-row"><td>No users match.</td></tr></tbody></table></div>`;
-  return `<div class="table-wrap"><table class="tbl"><thead><tr><th>User</th><th class="num">Credits left</th><th class="num">Made</th><th class="num">Failed</th><th class="num">In progress</th><th class="num">API credits</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+  return `<div class="table-wrap"><table class="tbl"><thead><tr><th>Customer</th><th class="num">Credits left</th><th class="num">Made</th><th class="num">Failed</th><th class="num">In progress</th><th class="num">BeatAPI cost</th><th>Last used</th><th>Status</th><th></th></tr></thead>
     <tbody>${list.map((u) => {
       const us = userStats(u.id);
       return `<tr class="clickable" data-user="${esc(u.id)}">
@@ -23,7 +23,7 @@ function usersTable(list) {
         <td class="num">${n0(us.ok)}</td>
         <td class="num">${us.failed ? n0(us.failed) : `<span class="dim">0</span>`}</td>
         <td class="num">${us.active ? n0(us.active) : `<span class="dim">0</span>`}</td>
-        <td class="num">${n0(us.credits)}</td>
+        <td class="num">${money(us.credits * 0.005)}</td>
         <td class="dim" title="${esc(fmtDT(us.lastAt))}">${esc(ago(us.lastAt))}</td>
         <td>${u.status === "blocked" ? `<span class="st blocked"><i></i>Blocked</span>` : `<span class="st completed"><i></i>Active</span>`}</td>
         <td><div class="row-actions">${hasCredits(u) ? `<button class="btn sm" data-adjust="${esc(u.id)}">Change credits</button>` : `<button class="btn sm primary" data-week="${esc(u.id)}">${u.credits ? "Renew" : "Give credits"}</button>`}</div></td>
@@ -35,10 +35,10 @@ function renderUsers() {
   const s = stats(), d = state.data;
   return `
     <div class="grid g-4">
-      ${tile("Users", n0(d.users.length), `${n0(d.users.filter((u) => u.status === "active").length)} active · ${n0(d.users.filter((u) => u.status === "blocked").length)} blocked`)}
-      ${tile("Customer credits left", n0(s.customerCredits), `${n0(d.users.filter(hasCredits).length)} customer${d.users.filter(hasCredits).length === 1 ? "" : "s"} with credits`)}
-      ${tile("BeatAPI balance", `${n0(d.kie.balance)}<small>credits</small>`, d.kie.balance >= s.allocatedCredits ? `<span class="up">covers everything sold</span>` : `<span class="down">${n0(s.allocatedCredits - d.kie.balance)} short for everything sold</span>`)}
-      ${tile("Made, 30 days", n0(s.m30.ok), `${n0(s.m30.failed)} failed (credits returned)`)}
+      ${tile("Customers", n0(d.users.length), `${n0(d.users.filter((u) => u.status === "active").length)} active · ${n0(d.users.filter((u) => u.status === "blocked").length)} blocked`, "hero-tile")}
+      ${tile("Paid you", n0(paidIds().size), "at least one payment")}
+      ${tile("Credits they can still use", n0(s.customerCredits), `${n0(d.users.filter(hasCredits).length)} customer${d.users.filter(hasCredits).length === 1 ? "" : "s"} with credits`)}
+      ${tile("Made, 30 days", n0(s.m30.ok), `${n0(s.m30.failed)} failed (credits given back)`)}
     </div>
     <div class="toolbar">
       <label class="search-field">${ICONS.search}<input class="field" id="uSearch" placeholder="Search name or email" value="${esc(state.uf.q)}"></label>
