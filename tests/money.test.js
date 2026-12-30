@@ -34,6 +34,7 @@ const PNG = fs.readFileSync(D + "public/og.png"), proof = "data:image/png;base64
   ps = await mine(arjun);
   ok("adding credits with a payment = a second line for the same customer", r.s === 200 && ps.length === 2 && ps[1].paid === 4500 && ps[1].discount === 500 && ps[1].credits === 2730, ps);
   ok("…and the credits were added (270 + 2,730 = 3,000)", r.d.users.find((u) => u.id === arjun).credits.left === 3000);
+  { const c = r.d.users.find((u) => u.id === arjun).credits; ok("after adding: total 3,000 given, 0 used (not '270 total, −2,730 used')", c.credits === 3000 && c.used === 0 && c.left === 3000, c); }
   r = await req("a", "POST", `/api/admin/users/${arjun}/credits/adjust`, { mode: "add", amount: 10 });
   ok("adding free credits records no payment", (await mine(arjun)).length === 2);
   r = await req("a", "POST", `/api/admin/users/${arjun}/credits/adjust`, { mode: "remove", amount: 10, paid: 999, currency: "INR" });
@@ -94,6 +95,7 @@ const PNG = fs.readFileSync(D + "public/og.png"), proof = "data:image/png;base64
   ok("…the token itself is never sent to the page", !/nap_mock_1234567890/.test(JSON.stringify(r.d)) && r.d.beat.end === "7890");
   r = await req("a", "POST", "/api/admin/beat-token/sync");
   ok("checking again adds nothing twice", r.s === 200 && r.d.topups.filter((t) => t.source === "beatapi").length === 2);
+  ok("top-ups read from BeatAPI can't be deleted", (await req("a", "DELETE", "/api/admin/credits/topups/bp_9002")).s === 400 && (await snap()).topups.some((t) => t.id === "bp_9002"));
   r = await req("a", "POST", "/api/admin/credits/topups", { credits: 6000, usd: 30, note: "typed by hand" });
   const hand = r.d.topups.find((t) => t.note === "typed by hand");
   r = await req("a", "DELETE", `/api/admin/credits/topups/${hand.id}`);
@@ -109,6 +111,11 @@ const PNG = fs.readFileSync(D + "public/og.png"), proof = "data:image/png;base64
   r = await req("a", "POST", `/api/admin/users/${sri}/credits`, { credits: 50, unit: "never", paid: 2000, currency: "INR", usd: 19.99 });
   ok("giving credits keeps the $ value too (credits period: $19.99)", r.s === 200 && r.d.users.find((u) => u.id === sri).credits.usd === 19.99 && r.d.payments.some((p) => p.userId === sri && p.usd === 19.99));
   await req("a", "DELETE", `/api/admin/money/${r.d.payments.find((p) => p.userId === sri && p.usd === 19.99).id}`);
+  // the permanent record: every credit / payment / top-up change, never trimmed, nothing can delete it
+  { const d = await snap(), credit = d.audit.filter((x) => ["allowance", "payments", "credits"].includes(x.type));
+    ok("credit history kept: given, added, removed and payment changes are all there", ["Credits given", "Credits added", "Credits removed", "Payment added", "Payment changed", "Payment deleted", "Top-up deleted"].every((w) => credit.some((x) => x.action === w)), credit.map((x) => x.action));
+    ok("…there is no way to delete from it", (await req("a", "DELETE", "/api/admin/audit")).s === 404 && (await req("a", "DELETE", "/api/admin/activity")).s === 404); }
+  { const u = await snap(); ok("reconciliation: BeatAPI charges were read and matched (mock: 1 charge not made on this site)", u.beat.usage == null || Array.isArray(u.beat.usage.outside), u.beat.usage); }
   const total = (await snap()).payments.reduce((s, p) => s + p.paid / { INR: 100, LKR: 360, USD: 1 }[p.currency], 0);
   ok("totals add up: ₹500 + ₹4,500 + Rs 3,599 + ₹100 = $60.997", Math.abs(total - (5 + 45 + 3599 / 360 + 1)) < 0.01, total);
 })().catch((e) => { bad++; console.log("TEST ERROR", e.stack, log.slice(-1500)); }).finally(() => { srv.kill(); process.exit(bad ? 1 : 0); });

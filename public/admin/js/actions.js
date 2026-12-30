@@ -71,7 +71,7 @@ document.addEventListener("click", async (e) => {
   const tl = e.target.closest("[data-topup-del]");
   if (tl) {
     const tp = state.data.topups.find((x) => x.id === tl.dataset.topupDel);
-    if (!tp || !confirm(tp.source === "beatapi" ? "Delete this top-up? It came from BeatAPI, so it comes back at the next check while your account is connected." : "Delete this top-up? Use this when it was typed twice or by mistake.")) return;
+    if (!tp || !confirm("Delete this top-up? Use this when it was typed twice or by mistake.")) return;
     try { state.data = await state.api.call("DELETE", `/credits/topups/${encodeURIComponent(tp.id)}`); toast("Top-up deleted", "ok"); rerender(); } catch (err) { toast(err.message, "err"); }
     return;
   }

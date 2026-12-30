@@ -12,9 +12,10 @@ const { UNITS, NEVER, isEnded, MIN_MS, MAX_MS, addDuration, describe } = require
 async function creditState(uid, period) {
   const p = period || await store.getPeriod(uid);
   if (!p) return null;
-  const [{ used, cost }] = await store.usage([p.id]);
+  const [{ used, cost, spent, changed }] = await store.usage([p.id]);
   const expired = isEnded(p.endsAt, now());
-  return { ...p, used, cost, expired, left: expired ? 0 : Math.max(0, p.credits - used) };
+  // credits = everything given in this period (incl. credits added later), used = what generations took
+  return { ...p, granted: p.credits, credits: Math.max(0, p.credits - changed), used: spent, cost, expired, left: expired ? 0 : Math.max(0, p.credits - used) };
 }
 
 // Checks the form "give credits". How long they last is one of:

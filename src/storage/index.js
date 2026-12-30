@@ -75,11 +75,18 @@ module.exports = {
   async holdCredits(periodId, ref, credits) { return cmd("HSET", P + "ledger:" + periodId, ref, credits); },
   async releaseCredits(periodId, ref) { return cmd("HDEL", P + "ledger:" + periodId, ref); },
   async recordCost(periodId, ref, kieCredits) { return cmd("HSET", P + "cost:" + periodId, ref, kieCredits); },
-  // [{used, cost}] for several periods in one request
+  // [{used, cost, spent, changed}] for several periods in one request.
+  // used = everything in the ledger (credits left = granted − used). The admin's add/remove rows
+  // ("adj_…") are in it too: changed = their total (negative = credits added), spent = the rest
+  // (what generations took). So a period's real total is granted − changed, and used by generations = spent.
   async usage(periodIds) {
-    const r = await pipe(periodIds.flatMap((id) => [["HVALS", P + "ledger:" + id], ["HVALS", P + "cost:" + id]]));
-    const sum = (a) => (a || []).reduce((s, x) => s + (Number(x) || 0), 0);
-    return periodIds.map((_, i) => ({ used: Math.round(sum(r[i * 2]) * 100) / 100, cost: Math.round(sum(r[i * 2 + 1]) * 100) / 100 }));
+    const r = await pipe(periodIds.flatMap((id) => [["HGETALL", P + "ledger:" + id], ["HVALS", P + "cost:" + id]]));
+    const sum = (a) => (a || []).reduce((s, x) => s + (Number(x) || 0), 0), r2 = (n) => Math.round(n * 100) / 100;
+    return periodIds.map((_, i) => {
+      const flat = r[i * 2] || []; let changed = 0, spent = 0;
+      for (let j = 0; j < flat.length; j += 2) { const n = Number(flat[j + 1]) || 0; if (String(flat[j]).startsWith("adj_")) changed += n; else spent += n; }
+      return { used: r2(changed + spent), cost: r2(sum(r[i * 2 + 1])), spent: r2(spent), changed: r2(changed) };
+    });
   },
   // Files a customer uploaded (kie.ai deletes them after 24 h)
   async saveUpload(url, info) { return cmd("SET", P + "upload:" + crypto.createHash("sha256").update(url).digest("hex"), JSON.stringify(info), "EX", 86400); },

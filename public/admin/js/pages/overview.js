@@ -46,7 +46,7 @@ function renderOverview() {
     <div class="grid g-21">
       ${chartPanel("chCredits", "API credits used per day", "Last 14 days, by completion date")}
       <section class="panel">
-        <div class="panel-head"><div><h3>Costs</h3><p>From your recorded BeatAPI top-ups</p></div></div>
+        <div class="panel-head"><div><h3>Costs</h3><p>What BeatAPI charged ($0.005 per API credit)</p></div></div>
         <dl class="kv">
           <dt>Credits used today</dt><dd>${n0(s.creditsToday)}</dd>
           <dt>Credits used, 30 days</dt><dd>${n0(s.credits30)}</dd>

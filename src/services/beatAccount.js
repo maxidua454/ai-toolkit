@@ -36,6 +36,35 @@ async function payments(t) {
   return out;
 }
 
+// Every charge on the BeatAPI account (usage:read), matched with this site's generations:
+// what Graphico made, and anything else charged on the same account (another site, tests).
+const MOCK_RECORDS = [{ id: "r1", task_id: "task_outside_1", model: "magi-2", status: "succeeded", created_at: 1798300000, credits_charged: 2.4, credits_refunded: 0 }];
+async function records(t) {
+  if (isMock(t)) return MOCK_RECORDS;
+  const out = []; let cursor = null;
+  for (let page = 0; page < 100; page++) {
+    const q = new URLSearchParams({ limit: "100", ...(cursor ? { cursor } : {}) });
+    const d = await call("GET", "/v1/account/usage/records?" + q, undefined, t);
+    out.push(...(d?.data || []));
+    if (!d?.has_more || !d.next_cursor) break;
+    cursor = d.next_cursor;
+  }
+  return out;
+}
+let usage = null; // { at, spent, ours: {n, usd}, outside: [...], error }
+async function checkUsage() {
+  const t = await token(); if (!t) { usage = null; return; }
+  try {
+    const [list, vids] = await Promise.all([records(t), store.recentVideos(5000)]);
+    const mine = new Set(); for (const v of vids) { if (v.taskId) mine.add(v.taskId); for (const a of v.attempts || []) if (a.taskId) mine.add(a.taskId); }
+    const charged = (r) => Number(r.credits_charged) || 0; // already net of refunds (a refunded task shows 0)
+    const ours = list.filter((r) => mine.has(r.task_id)), other = list.filter((r) => !mine.has(r.task_id) && charged(r) > 0);
+    usage = { at: now(), error: null, spent: list.reduce((s, r) => s + charged(r), 0), charges: list.length,
+      ours: { n: ours.length, usd: ours.reduce((s, r) => s + charged(r), 0) },
+      outside: other.map((r) => ({ at: (Number(r.created_at) || 0) * 1000, model: r.model, usd: charged(r), key: r.api_key?.key_prefix || "", seconds: r.usage?.seconds || null })).sort((a, b) => b.at - a.at) };
+  } catch (e) { usage = { ...(usage || {}), at: now(), error: e instanceof ApiError && [401, 403].includes(e.httpStatus) ? "BeatAPI refused the token for usage (it needs the usage:read permission)" : "Couldn't reach BeatAPI" }; }
+}
+
 // Adds top-ups BeatAPI knows about and we don't (same id → never twice). Returns how many were new.
 let state = { at: null, error: null, added: 0 };
 async function syncTopups() {
@@ -68,11 +97,9 @@ async function setToken(t) {
 async function removeToken() { await store.setJSON("beatToken", null); saved = null; }
 
 // For the admin panel: is it connected, and how did the last check go (never the token)
-async function status() { const t = await token(); return { connected: !!t, end: t ? t.slice(-4) : null, lastSync: state.at, error: state.error, added: state.added }; }
+async function status() { const t = await token(); return { connected: !!t, end: t ? t.slice(-4) : null, lastSync: state.at, error: state.error, added: state.added, usage: t ? usage : null }; }
 
-const startTopupSync = () => {
-  syncTopups().catch((e) => console.error("[topups]", e.message));
-  setInterval(() => syncTopups().catch((e) => console.error("[topups]", e.message)), 10 * 60000).unref();
-};
+const both = () => Promise.all([syncTopups().catch((e) => console.error("[topups]", e.message)), checkUsage()]);
+const startTopupSync = () => { both(); setInterval(both, 10 * 60000).unref(); };
 
-module.exports = { syncTopups, setToken, removeToken, status, startTopupSync };
+module.exports = { checkUsage, syncTopups, setToken, removeToken, status, startTopupSync };

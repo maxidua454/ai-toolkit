@@ -28,7 +28,7 @@ function stats(d = state.data) {
   const renders7 = v7.filter(ok).map((v) => endAt(v) - v.timestamps.requestedAt);
   const totalTopupCredits = d.topups.reduce((s, x) => s + x.credits, 0);
   const totalTopupUsd = d.topups.reduce((s, x) => s + x.usd, 0);
-  const costPerCredit = totalTopupCredits ? totalTopupUsd / totalTopupCredits : 0.005;
+  const costPerCredit = 0.005; // BeatAPI bills in dollars: 1 API credit = exactly $0.005 (a free bonus top-up doesn't change what a generation costs)
   const allUsed = credits(d.videos);
   const perDay7 = creditsSince(t - 7 * DAY) / 7;
   const activeUsers = d.users.filter((u) => u.status === "active");

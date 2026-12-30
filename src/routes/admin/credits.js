@@ -79,8 +79,9 @@ router.post("/credits/topups", wrap(async (req, res) => {
 router.delete("/credits/topups/:id", wrap(async (req, res) => {
   const tp = (await store.topups()).find((x) => x.id === String(req.params.id));
   if (!tp) throw httpErr(404, "Top-up not found");
+  if (tp.source === "beatapi") throw httpErr(400, "Top-ups read from BeatAPI can't be deleted: they are your real BeatAPI payments");
   await store.removeTopup(tp.id);
-  await audit("credits", "Top-up deleted", "BeatAPI", `${Math.round(tp.credits).toLocaleString()} credits · ${Number(tp.usd).toFixed(2)}${tp.source === "beatapi" ? " · from BeatAPI (it comes back at the next check unless the token is removed)" : ""}`);
+  await audit("credits", "Top-up deleted", "BeatAPI", `${Math.round(tp.credits).toLocaleString()} credits · $${Number(tp.usd).toFixed(2)}`);
   res.json(await snapshot());
 }));
 router.post("/credits/refresh", wrap(async (req, res) => {

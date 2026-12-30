@@ -65,16 +65,16 @@ router.post("/money/fx", wrap(async (req, res) => {
 // The BeatAPI personal access token (read-only): connect, check now, remove
 router.post("/beat-token", wrap(async (req, res) => {
   await beat.setToken(String(req.body?.token || "").trim());
-  const added = await beat.syncTopups().catch(() => 0);
+  const added = await beat.syncTopups().catch(() => 0); await beat.checkUsage();
   await audit("settings", "BeatAPI account connected", "BeatAPI", `Top-ups are read automatically${added ? ` · ${added} found` : ""}`);
   res.json(await snapshot());
 }));
 router.post("/beat-token/sync", wrap(async (req, res) => {
-  try { await beat.syncTopups(); } catch { throw httpErr(502, (await beat.status()).error || "Couldn't reach BeatAPI"); }
+  try { await beat.syncTopups(); await beat.checkUsage(); } catch { throw httpErr(502, (await beat.status()).error || "Couldn't reach BeatAPI"); }
   res.json(await snapshot());
 }));
 router.delete("/beat-token", wrap(async (req, res) => {
-  await beat.removeToken();
+  await beat.removeToken(); await beat.checkUsage();
   await audit("settings", "BeatAPI account disconnected", "BeatAPI", "Top-ups are no longer read automatically");
   res.json(await snapshot());
 }));

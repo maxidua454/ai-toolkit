@@ -109,7 +109,7 @@ function showUser(id) {
   const u = state.data.users.find((x) => x.id === id); if (!u) return;
   drawerFor = { type: "user", id };
   const us = userStats(id), s = stats();
-  const hist = state.data.audit.filter((a) => [u.name, ...(u.oldNames || [])].includes(a.target)).slice(0, 12);
+  const hist = state.data.audit.filter((a) => [u.name, ...(u.oldNames || [])].includes(a.target)); // every credit change, kept forever
   openDrawer(`
     <div class="d-head">${userCell(u)}${u.status === "blocked" ? `<span class="st blocked" style="align-self:flex-start"><i></i>Blocked</span>` : ""}</div>
     <div class="grid g-2">
@@ -132,7 +132,8 @@ function showUser(id) {
       <dt>Ends</dt><dd>${u.credits.endsAt == null ? "No time limit" : esc(fmtWhen(u.credits.endsAt))}</dd>
       <dt>Length</dt><dd class="text">${esc(u.credits.endsAt == null ? "No time limit" : u.credits.length || `${u.credits.days} days`)}</dd>
       <dt>Paid in total</dt><dd>${money(paidUsd(u.id))}</dd>
-      <dt>Credits used or reserved</dt><dd>${n0(Math.max(0, u.credits.used))}</dd>
+      <dt>Credits given</dt><dd>${n0(u.credits.credits)}</dd>
+      <dt>Credits used or reserved</dt><dd>${n0(u.credits.used)}</dd>
       <dt>BeatAPI cost so far</dt><dd>${money(us.credits * s.costPerCredit)}</dd>
       <dt>Profit so far</dt><dd>${money(paidUsd(u.id) - us.credits * s.costPerCredit)}</dd>
       <dt>Profit if they use every credit</dt><dd>at least ${money(paidUsd(u.id) - (us.credits + (u.credits.expired ? 0 : u.credits.left * API_PER_CREDIT)) * s.costPerCredit)}</dd>
